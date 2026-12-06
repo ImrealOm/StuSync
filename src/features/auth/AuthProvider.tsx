@@ -13,7 +13,6 @@ import {
   type AuthContextValue,
   type SignUpWithEmailInput,
 } from '@/features/auth/auth-context'
-import { startGoogleOAuthSignIn } from '@/features/auth/googleOAuth'
 import {
   ensureStudentProfile,
   isProfileCompleted,
@@ -327,22 +326,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [syncProfileForUser],
   )
 
-  const signInWithGoogle = useCallback(
-    async (nextPath = '/dashboard'): Promise<AuthActionResult> => {
-      if (!supabase || !isSupabaseConfigured) {
-        return {
-          ok: false,
-          error:
-            supabaseConfigStatus.errorMessage ??
-            'Supabase environment variables are not configured.',
-        }
-      }
-
-      return startGoogleOAuthSignIn(nextPath)
-    },
-    [],
-  )
-
   const resendConfirmationEmail = useCallback(
     async (email: string): Promise<AuthActionResult> => {
       if (!supabase) {
@@ -492,7 +475,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearRecoverySession,
       signInWithEmail,
       signUpWithEmail,
-      signInWithGoogle,
       resendConfirmationEmail,
       requestPasswordReset,
       updatePassword,
@@ -513,7 +495,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       resendConfirmationEmail,
       session,
       signInWithEmail,
-      signInWithGoogle,
       signOut,
       signUpWithEmail,
       updatePassword,

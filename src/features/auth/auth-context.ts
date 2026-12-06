@@ -7,7 +7,6 @@ export interface AuthActionResult {
   error?: string
   needsEmailConfirmation?: boolean
   emailNotConfirmed?: boolean
-  requiresManualSetup?: boolean
 }
 
 export interface SignUpWithEmailInput {
@@ -29,7 +28,6 @@ export interface AuthContextValue {
   clearRecoverySession: () => void
   signInWithEmail: (email: string, password: string) => Promise<AuthActionResult>
   signUpWithEmail: (input: SignUpWithEmailInput) => Promise<AuthActionResult>
-  signInWithGoogle: (nextPath?: string) => Promise<AuthActionResult>
   resendConfirmationEmail: (email: string) => Promise<AuthActionResult>
   requestPasswordReset: (email: string) => Promise<AuthActionResult>
   updatePassword: (

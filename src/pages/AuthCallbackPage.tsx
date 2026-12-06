@@ -5,11 +5,6 @@ import { Link, Navigate } from 'react-router-dom'
 import { PageContainer } from '@/components/layout'
 import { Button, Card, CardContent } from '@/components/ui'
 import { useAuth } from '@/features/auth'
-import {
-  clearPostOAuthNextPath,
-  mapCallbackAuthError,
-  peekPostOAuthNextPath,
-} from '@/features/auth/googleOAuth'
 import { formatSupabaseError, supabase } from '@/lib/supabase'
 
 function getUrlAuthError(): string | null {
@@ -18,14 +13,18 @@ function getUrlAuthError(): string | null {
     ? window.location.hash.slice(1)
     : window.location.hash
   const hash = new URLSearchParams(hashRaw)
-  const errorCode = search.get('error_code') || hash.get('error_code') || search.get('error') || hash.get('error')
+  const errorCode = search.get('error_code') || hash.get('error_code')
   const rawDesc =
     search.get('error_description') ||
     hash.get('error_description') ||
     search.get('error') ||
     hash.get('error')
 
-  return mapCallbackAuthError(errorCode, rawDesc)
+  if (errorCode === 'otp_expired') {
+    return 'This verification link has expired or was already used (for example, if opened on another device). If you already verified your email, try logging in directly with your email and password.'
+  }
+
+  return rawDesc
 }
 
 export function AuthCallbackPage() {
@@ -40,14 +39,7 @@ export function AuthCallbackPage() {
   const [callbackError, setCallbackError] = useState<string | null>(
     getUrlAuthError,
   )
-  const [postAuthPath] = useState<string | null>(() => peekPostOAuthNextPath())
   const [exchanging, setExchanging] = useState(false)
-
-  useEffect(() => {
-    if (callbackError || (user && profile)) {
-      clearPostOAuthNextPath()
-    }
-  }, [callbackError, user, profile])
 
   useEffect(() => {
     const client = supabase
@@ -88,10 +80,9 @@ export function AuthCallbackPage() {
   }, [])
 
   if (!loading && !exchanging && user && !profileLoading && profile) {
-    const destination = profileCompleted
-      ? (postAuthPath ?? '/dashboard')
-      : '/onboarding'
-    return <Navigate to={destination} replace />
+    return (
+      <Navigate to={profileCompleted ? '/dashboard' : '/onboarding'} replace />
+    )
   }
 
   return (
@@ -116,7 +107,7 @@ export function AuthCallbackPage() {
                   <span>
                     {callbackError ??
                       authError ??
-                      'No active verification or Google sign-in session was found. Please sign in again.'}
+                      'No active verification or sign-in session was found. Please sign in again.'}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">

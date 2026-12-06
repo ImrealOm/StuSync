@@ -4,7 +4,7 @@ import {
   MailCheck,
   ShieldCheck,
 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { PageContainer } from '@/components/layout'
 import {
@@ -19,10 +19,6 @@ import {
 } from '@/components/ui'
 import { supabaseConfigStatus } from '@/config/env'
 import { useAuth } from '@/features/auth'
-import {
-  fetchGoogleProviderStatus,
-  type GoogleProviderStatus,
-} from '@/features/auth/googleOAuth'
 
 export interface AuthPageProps {
   mode?: 'login' | 'signup'
@@ -43,29 +39,6 @@ function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim())
 }
 
-function GoogleMark() {
-  return (
-    <svg className="size-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-      />
-    </svg>
-  )
-}
-
 export function AuthPage({ mode = 'login' }: AuthPageProps) {
   const {
     user,
@@ -77,7 +50,6 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
     isConfigured,
     signInWithEmail,
     signUpWithEmail,
-    signInWithGoogle,
     resendConfirmationEmail,
   } = useAuth()
   const navigate = useNavigate()
@@ -93,31 +65,12 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [fieldErrors, setFieldErrors] = useState<AuthFieldErrors>({})
   const [submitting, setSubmitting] = useState(false)
-  const [googleSubmitting, setGoogleSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null)
   const [confirmationEmailSent, setConfirmationEmailSent] = useState<string | null>(
     null,
   )
   const [resendNotice, setResendNotice] = useState<string | null>(null)
-  const [googleStatus, setGoogleStatus] = useState<GoogleProviderStatus | null>(
-    null,
-  )
-
-  useEffect(() => {
-    if (!isConfigured) return
-    let cancelled = false
-
-    void fetchGoogleProviderStatus().then((status) => {
-      if (!cancelled) {
-        setGoogleStatus(status)
-      }
-    })
-
-    return () => {
-      cancelled = true
-    }
-  }, [isConfigured])
 
   const validateSingleField = (
     field: keyof AuthFieldErrors,
@@ -223,20 +176,6 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
     }
   }
 
-  const handleGoogleAuth = async () => {
-    setErrorMessage(null)
-    setResendNotice(null)
-    setGoogleSubmitting(true)
-    try {
-      const result = await signInWithGoogle(redirectTarget)
-      if (!result.ok && result.error) {
-        setErrorMessage(result.error)
-      }
-    } finally {
-      setGoogleSubmitting(false)
-    }
-  }
-
   const handleResendConfirmation = async (targetEmail: string) => {
     setResendNotice(null)
     setErrorMessage(null)
@@ -263,7 +202,7 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
       description={
         isSignup
           ? 'Register with Supabase Auth, verify your email, and set up your college, course, branch, and semester.'
-          : 'Sign in with your Supabase Auth credentials or Google to access your academic workspace.'
+          : 'Sign in with your Supabase Auth email and password to access your academic workspace.'
       }
       actions={
         <Button asChild variant="outline">
@@ -531,52 +470,6 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
                   )}
                 </Button>
               </form>
-
-              <div className="relative py-1">
-                <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                  <span className="w-full border-t border-border" />
-                </div>
-                <div className="relative flex justify-center text-[11px] uppercase">
-                  <span className="bg-card px-2.5 text-muted-foreground">
-                    Or continue with
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-2.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  disabled={googleSubmitting || !isConfigured}
-                  onClick={() => void handleGoogleAuth()}
-                >
-                  {googleSubmitting ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                      <span>Connecting to Google...</span>
-                    </>
-                  ) : (
-                    <>
-                      <GoogleMark />
-                      <span>Continue with Google (Free OAuth)</span>
-                    </>
-                  )}
-                </Button>
-
-                {googleStatus?.enabled === false ? (
-                  <p className="rounded-xl border border-border bg-background/70 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                    Google Sign-In needs Supabase provider setup first (Dashboard{' '}
-                    <span className="font-mono text-foreground">
-                      Authentication &rarr; Sign In / Providers &rarr; Google
-                    </span>
-                    ). Callback URI:{' '}
-                    <code className="break-all font-mono text-foreground">
-                      {googleStatus.callbackUrl}
-                    </code>
-                  </p>
-                ) : null}
-              </div>
 
               <div className="border-t border-border pt-4 text-center text-xs text-muted-foreground">
                 {isSignup ? (
