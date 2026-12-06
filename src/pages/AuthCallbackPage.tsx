@@ -5,6 +5,11 @@ import { Link, Navigate } from 'react-router-dom'
 import { PageContainer } from '@/components/layout'
 import { Button, Card, CardContent } from '@/components/ui'
 import { useAuth } from '@/features/auth'
+import {
+  clearPostOAuthNextPath,
+  mapCallbackAuthError,
+  peekPostOAuthNextPath,
+} from '@/features/auth/googleOAuth'
 import { formatSupabaseError, supabase } from '@/lib/supabase'
 
 function getUrlAuthError(): string | null {
@@ -13,12 +18,14 @@ function getUrlAuthError(): string | null {
     ? window.location.hash.slice(1)
     : window.location.hash
   const hash = new URLSearchParams(hashRaw)
-  return (
+  const errorCode = search.get('error_code') || hash.get('error_code') || search.get('error') || hash.get('error')
+  const rawDesc =
     search.get('error_description') ||
     hash.get('error_description') ||
     search.get('error') ||
     hash.get('error')
-  )
+
+  return mapCallbackAuthError(errorCode, rawDesc)
 }
 
 export function AuthCallbackPage() {
@@ -33,7 +40,14 @@ export function AuthCallbackPage() {
   const [callbackError, setCallbackError] = useState<string | null>(
     getUrlAuthError,
   )
+  const [postAuthPath] = useState<string | null>(() => peekPostOAuthNextPath())
   const [exchanging, setExchanging] = useState(false)
+
+  useEffect(() => {
+    if (callbackError || (user && profile)) {
+      clearPostOAuthNextPath()
+    }
+  }, [callbackError, user, profile])
 
   useEffect(() => {
     const client = supabase
@@ -74,9 +88,10 @@ export function AuthCallbackPage() {
   }, [])
 
   if (!loading && !exchanging && user && !profileLoading && profile) {
-    return (
-      <Navigate to={profileCompleted ? '/dashboard' : '/onboarding'} replace />
-    )
+    const destination = profileCompleted
+      ? (postAuthPath ?? '/dashboard')
+      : '/onboarding'
+    return <Navigate to={destination} replace />
   }
 
   return (
@@ -88,7 +103,7 @@ export function AuthCallbackPage() {
       <div className="mx-auto max-w-md">
         <Card>
           <CardContent className="space-y-4 p-6">
-            {callbackError || (!loading && !exchanging && !user && authError) ? (
+            {callbackError || (!loading && !exchanging && !user) ? (
               <>
                 <div
                   role="alert"
@@ -101,7 +116,7 @@ export function AuthCallbackPage() {
                   <span>
                     {callbackError ??
                       authError ??
-                      'Verification link could not be validated.'}
+                      'No active verification or Google sign-in session was found. Please sign in again.'}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -115,7 +130,8 @@ export function AuthCallbackPage() {
               </>
             ) : (
               <div
-                role="status"
+                role="progressbar"
+                aria-label="Verifying session with Supabase"
                 className="flex items-center justify-center gap-2.5 py-4 text-sm text-muted-foreground"
               >
                 <Loader2

@@ -50,6 +50,8 @@ export const supabase: TypedSupabaseClient | null = isSupabaseConfigured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
+        // Automatically consumes OAuth redirect fragments/codes and clears URL parameters
+        // while keeping cross-device email confirmation links working cleanly.
         detectSessionInUrl: true,
       },
     })

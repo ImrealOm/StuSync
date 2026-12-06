@@ -6,13 +6,14 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { env, isSupabaseConfigured, supabaseConfigStatus } from '@/config/env'
+import { isSupabaseConfigured, supabaseConfigStatus } from '@/config/env'
 import {
   AuthContext,
   type AuthActionResult,
   type AuthContextValue,
   type SignUpWithEmailInput,
 } from '@/features/auth/auth-context'
+import { startGoogleOAuthSignIn } from '@/features/auth/googleOAuth'
 import {
   ensureStudentProfile,
   isProfileCompleted,
@@ -186,11 +187,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsRecoverySession(false)
       }
 
+      // Skip INITIAL_SESSION since initializeAuth() already validates getSession/getUser and syncs profile
+      if (event === 'INITIAL_SESSION') {
+        return
+      }
+
       setSession(nextSession)
       const nextUser = nextSession?.user ?? null
       setUser(nextUser)
       setAuthError(null)
-      void syncProfileForUser(nextUser)
+
+      // Defer Supabase data calls outside the auth lock callback to prevent Web Locks deadlocks
+      setTimeout(() => {
+        if (!cancelled) {
+          void syncProfileForUser(nextUser)
+        }
+      }, 0)
     })
 
     return () => {
@@ -316,7 +328,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const signInWithGoogle = useCallback(
-    async (nextPath = '/onboarding'): Promise<AuthActionResult> => {
+    async (nextPath = '/dashboard'): Promise<AuthActionResult> => {
       if (!supabase || !isSupabaseConfigured) {
         return {
           ok: false,
@@ -326,51 +338,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // Pre-check documented GoTrue settings endpoint so students aren't stranded on a raw 400 JSON page
-      try {
-        const settingsRes = await fetch(`${env.supabaseUrl}/auth/v1/settings`, {
-          headers: { apikey: env.supabaseKey },
-        })
-        if (settingsRes.ok) {
-          const settingsJson = (await settingsRes.json()) as {
-            external?: { google?: boolean }
-          }
-          if (settingsJson.external && settingsJson.external.google !== true) {
-            return {
-              ok: false,
-              requiresManualSetup: true,
-              error:
-                'Google OAuth is currently disabled on this Supabase project. Enable the free Google provider in Supabase Dashboard -> Authentication -> Sign In / Providers -> Google using your Google Cloud OAuth Client ID and Secret.',
-            }
-          }
-        }
-      } catch {
-        // Proceed to OAuth redirect if preflight settings fetch fails on network restrictions
-      }
-
-      const redirectTo =
-        typeof window !== 'undefined'
-          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`
-          : undefined
-
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo,
-        },
-      })
-
-      if (error) {
-        return {
-          ok: false,
-          error: formatSupabaseError(
-            error,
-            'Google sign-in could not be initiated.',
-          ),
-        }
-      }
-
-      return { ok: true }
+      return startGoogleOAuthSignIn(nextPath)
     },
     [],
   )

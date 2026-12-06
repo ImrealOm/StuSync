@@ -4,7 +4,7 @@ import {
   MailCheck,
   ShieldCheck,
 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { PageContainer } from '@/components/layout'
 import {
@@ -19,6 +19,10 @@ import {
 } from '@/components/ui'
 import { supabaseConfigStatus } from '@/config/env'
 import { useAuth } from '@/features/auth'
+import {
+  fetchGoogleProviderStatus,
+  type GoogleProviderStatus,
+} from '@/features/auth/googleOAuth'
 
 export interface AuthPageProps {
   mode?: 'login' | 'signup'
@@ -69,6 +73,7 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
     profileCompleted,
     loading,
     profileLoading,
+    authError,
     isConfigured,
     signInWithEmail,
     signUpWithEmail,
@@ -95,6 +100,24 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
     null,
   )
   const [resendNotice, setResendNotice] = useState<string | null>(null)
+  const [googleStatus, setGoogleStatus] = useState<GoogleProviderStatus | null>(
+    null,
+  )
+
+  useEffect(() => {
+    if (!isConfigured) return
+    let cancelled = false
+
+    void fetchGoogleProviderStatus().then((status) => {
+      if (!cancelled) {
+        setGoogleStatus(status)
+      }
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [isConfigured])
 
   const validateSingleField = (
     field: keyof AuthFieldErrors,
@@ -202,10 +225,10 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
 
   const handleGoogleAuth = async () => {
     setErrorMessage(null)
+    setResendNotice(null)
     setGoogleSubmitting(true)
     try {
-      const target = redirectTarget !== '/dashboard' ? redirectTarget : '/onboarding'
-      const result = await signInWithGoogle(target)
+      const result = await signInWithGoogle(redirectTarget)
       if (!result.ok && result.error) {
         setErrorMessage(result.error)
       }
@@ -339,7 +362,7 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
                 </div>
               ) : null}
 
-              {errorMessage ? (
+              {errorMessage || authError ? (
                 <div
                   role="alert"
                   className="space-y-2.5 rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-foreground"
@@ -349,7 +372,7 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
                       className="mt-0.5 size-4 shrink-0 text-destructive"
                       aria-hidden="true"
                     />
-                    <span>{errorMessage}</span>
+                    <span>{errorMessage ?? authError}</span>
                   </div>
                   {unconfirmedEmail ? (
                     <Button
@@ -520,25 +543,40 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
                 </div>
               </div>
 
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                disabled={googleSubmitting || !isConfigured}
-                onClick={() => void handleGoogleAuth()}
-              >
-                {googleSubmitting ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    <span>Connecting to Google...</span>
-                  </>
-                ) : (
-                  <>
-                    <GoogleMark />
-                    <span>Continue with Google (Free OAuth)</span>
-                  </>
-                )}
-              </Button>
+              <div className="space-y-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={googleSubmitting || !isConfigured}
+                  onClick={() => void handleGoogleAuth()}
+                >
+                  {googleSubmitting ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      <span>Connecting to Google...</span>
+                    </>
+                  ) : (
+                    <>
+                      <GoogleMark />
+                      <span>Continue with Google (Free OAuth)</span>
+                    </>
+                  )}
+                </Button>
+
+                {googleStatus?.enabled === false ? (
+                  <p className="rounded-xl border border-border bg-background/70 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                    Google Sign-In needs Supabase provider setup first (Dashboard{' '}
+                    <span className="font-mono text-foreground">
+                      Authentication &rarr; Sign In / Providers &rarr; Google
+                    </span>
+                    ). Callback URI:{' '}
+                    <code className="break-all font-mono text-foreground">
+                      {googleStatus.callbackUrl}
+                    </code>
+                  </p>
+                ) : null}
+              </div>
 
               <div className="border-t border-border pt-4 text-center text-xs text-muted-foreground">
                 {isSignup ? (

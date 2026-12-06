@@ -123,22 +123,58 @@ export async function fetchStudentProfile(
   return data ? mapProfileRow(data as unknown as ProfileQueryRow) : null
 }
 
+function extractOAuthProfileMetadata(user: User): {
+  fullName: string
+  avatarUrl: string | null
+} {
+  const meta = user.user_metadata ?? {}
+  const pickString = (key: string): string =>
+    typeof meta[key] === 'string' ? meta[key].trim() : ''
+
+  const combinedGivenFamily = [pickString('given_name'), pickString('family_name')]
+    .filter(Boolean)
+    .join(' ')
+  const emailPrefix = user.email ? user.email.split('@')[0]?.trim() || '' : ''
+
+  const fullName =
+    pickString('full_name') ||
+    pickString('name') ||
+    combinedGivenFamily ||
+    emailPrefix ||
+    'Student'
+
+  const avatarUrl = pickString('avatar_url') || pickString('picture') || null
+
+  return { fullName, avatarUrl }
+}
+
 export async function ensureStudentProfile(user: User): Promise<StudentProfile> {
   const existing = await fetchStudentProfile(user.id)
-  if (existing) return existing
+  const { fullName, avatarUrl } = extractOAuthProfileMetadata(user)
+
+  if (existing) {
+    if (!existing.avatarUrl && avatarUrl) {
+      const client = getSupabaseClient()
+      const { error: avatarError } = await client
+        .from('profiles')
+        .update({ avatar_url: avatarUrl })
+        .eq('id', user.id)
+        .is('avatar_url', null)
+
+      if (!avatarError) {
+        return { ...existing, avatarUrl }
+      }
+    }
+    return existing
+  }
 
   const client = getSupabaseClient()
-  const metaFullName =
-    typeof user.user_metadata?.full_name === 'string'
-      ? user.user_metadata.full_name.trim()
-      : ''
-  const emailPrefix = user.email ? user.email.split('@')[0]?.trim() : ''
-  const derivedName = metaFullName || emailPrefix || 'Student'
 
   const { error } = await client.from('profiles').upsert(
     {
       id: user.id,
-      full_name: derivedName,
+      full_name: fullName,
+      avatar_url: avatarUrl,
       role: 'student',
     },
     { onConflict: 'id', ignoreDuplicates: true },

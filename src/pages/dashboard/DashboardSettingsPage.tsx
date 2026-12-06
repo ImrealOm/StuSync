@@ -1,3 +1,4 @@
+import type { UserIdentity } from '@supabase/supabase-js'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,7 +10,7 @@ import {
   Settings,
   ShieldCheck,
 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ThemeToggle } from '@/components/layout'
 import {
@@ -24,6 +25,13 @@ import {
 } from '@/components/ui'
 import { env, supabaseConfigStatus } from '@/config/env'
 import { useAuth } from '@/features/auth'
+import {
+  fetchGoogleProviderStatus,
+  listStudentIdentities,
+  startGoogleAccountLink,
+  unlinkStudentIdentity,
+  type GoogleProviderStatus,
+} from '@/features/auth/googleOAuth'
 import { DashboardPageHeader } from '@/features/dashboard/DashboardPageHeader'
 import { AcademicProfileForm } from '@/features/profile'
 import {
@@ -43,6 +51,79 @@ export function DashboardSettingsPage() {
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [passwordSuccess, setPasswordSuccess] = useState(false)
   const [updatingPassword, setUpdatingPassword] = useState(false)
+
+  const [identities, setIdentities] = useState<UserIdentity[]>([])
+  const [identitiesLoading, setIdentitiesLoading] = useState(true)
+  const [googleStatus, setGoogleStatus] = useState<GoogleProviderStatus | null>(
+    null,
+  )
+  const [googleActionLoading, setGoogleActionLoading] = useState(false)
+  const [identityError, setIdentityError] = useState<string | null>(null)
+  const [identityNotice, setIdentityNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadSignInMethods() {
+      const [identityRes, providerStatus] = await Promise.all([
+        listStudentIdentities(),
+        fetchGoogleProviderStatus(),
+      ])
+      if (cancelled) return
+      setIdentities(identityRes.identities)
+      if (identityRes.error) {
+        setIdentityError(identityRes.error)
+      }
+      setGoogleStatus(providerStatus)
+      setIdentitiesLoading(false)
+    }
+
+    void loadSignInMethods()
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id])
+
+  const googleIdentity = identities.find(
+    (identity) => identity.provider === 'google',
+  )
+  const emailIdentity = identities.find(
+    (identity) => identity.provider === 'email',
+  )
+  const canUnlinkGoogle = Boolean(googleIdentity && identities.length >= 2)
+
+  const handleLinkGoogle = async () => {
+    setIdentityError(null)
+    setIdentityNotice(null)
+    setGoogleActionLoading(true)
+    try {
+      const result = await startGoogleAccountLink('/dashboard/settings')
+      if (!result.ok && result.error) {
+        setIdentityError(result.error)
+      }
+    } finally {
+      setGoogleActionLoading(false)
+    }
+  }
+
+  const handleUnlinkGoogle = async () => {
+    if (!googleIdentity) return
+    setIdentityError(null)
+    setIdentityNotice(null)
+    setGoogleActionLoading(true)
+    try {
+      const result = await unlinkStudentIdentity(googleIdentity)
+      if (!result.ok) {
+        setIdentityError(result.error ?? 'Could not unlink Google identity.')
+        return
+      }
+      const refreshed = await listStudentIdentities()
+      setIdentities(refreshed.identities)
+      setIdentityNotice('Google sign-in was disconnected from your account.')
+    } finally {
+      setGoogleActionLoading(false)
+    }
+  }
 
   const handleRunConnectionTest = async () => {
     setTesting(true)
@@ -239,7 +320,95 @@ export function DashboardSettingsPage() {
                 <span className="font-mono text-foreground">{user?.email}</span>
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              <div className="space-y-2 rounded-xl border border-border bg-background p-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-foreground">
+                    Connected Sign-In Methods
+                  </span>
+                  {googleStatus?.enabled === true ? (
+                    <Badge variant="accent">Google OAuth Ready</Badge>
+                  ) : googleStatus?.enabled === false ? (
+                    <Badge variant="outline">Google Provider Disabled</Badge>
+                  ) : null}
+                </div>
+
+                {identitiesLoading ? (
+                  <p className="text-muted-foreground">
+                    Checking linked authentication providers...
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <Badge variant={emailIdentity ? 'accent' : 'outline'}>
+                      {emailIdentity
+                        ? 'Email & Password: Linked'
+                        : 'Email & Password: Set password on left to enable'}
+                    </Badge>
+                    <Badge variant={googleIdentity ? 'accent' : 'outline'}>
+                      {googleIdentity ? 'Google OAuth: Connected' : 'Google OAuth: Not linked'}
+                    </Badge>
+                  </div>
+                )}
+
+                {identityError ? (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-foreground"
+                  >
+                    <AlertTriangle
+                      className="mt-0.5 size-3.5 shrink-0 text-destructive"
+                      aria-hidden="true"
+                    />
+                    <span>{identityError}</span>
+                  </div>
+                ) : null}
+
+                {identityNotice ? (
+                  <p
+                    role="status"
+                    className="text-xs font-medium text-brand-accent-text"
+                  >
+                    {identityNotice}
+                  </p>
+                ) : null}
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {!googleIdentity ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={googleActionLoading || identitiesLoading}
+                      onClick={() => void handleLinkGoogle()}
+                    >
+                      {googleActionLoading ? (
+                        <>
+                          <Loader2
+                            className="size-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                          <span>Connecting Google...</span>
+                        </>
+                      ) : (
+                        <span>Connect Google Account</span>
+                      )}
+                    </Button>
+                  ) : canUnlinkGoogle ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={googleActionLoading}
+                      onClick={() => void handleUnlinkGoogle()}
+                    >
+                      {googleActionLoading
+                        ? 'Disconnecting...'
+                        : 'Disconnect Google'}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+
               <Button variant="outline" onClick={() => void handleSignOut()}>
                 <LogOut className="size-4" aria-hidden="true" />
                 <span>Sign Out</span>
