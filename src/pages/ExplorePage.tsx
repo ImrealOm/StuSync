@@ -1,0 +1,671 @@
+import {
+  AlertTriangle,
+  ArrowRight,
+  Calendar,
+  Download,
+  Eye,
+  FileText,
+  FolderTree,
+  Loader2,
+  RefreshCw,
+  Search,
+  ThumbsUp,
+  UploadCloud,
+  User,
+  X,
+} from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { PageContainer } from '@/components/layout'
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  Input,
+} from '@/components/ui'
+import { useAcademicHierarchy } from '@/features/hierarchy'
+import {
+  MATERIAL_CATEGORY_OPTIONS,
+  fetchStudyMaterials,
+  incrementMaterialDownload,
+  type StudyMaterialItem,
+} from '@/features/materials'
+import { formatSupabaseError } from '@/lib/supabase'
+import type { MaterialCategoryDb } from '@/types/database'
+import { cn } from '@/lib/utils'
+
+export function ExplorePage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { catalog, loading: hierarchyLoading, error: hierarchyError, reload: reloadHierarchy } =
+    useAcademicHierarchy()
+
+  const [materials, setMaterials] = useState<StudyMaterialItem[]>([])
+  const [materialsLoading, setMaterialsLoading] = useState(true)
+  const [materialsError, setMaterialsError] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [previewMaterial, setPreviewMaterial] = useState<StudyMaterialItem | null>(null)
+
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const dialogTitleId = useId()
+
+  const collegeId = searchParams.get('college') ?? ''
+  const courseId = searchParams.get('course') ?? ''
+  const branchId = searchParams.get('branch') ?? ''
+  const semesterId = searchParams.get('sem') ?? ''
+  const subjectId = searchParams.get('subject') ?? ''
+  const unitId = searchParams.get('unit') ?? ''
+  const rawCategory = searchParams.get('category') ?? 'ALL'
+  const categoryFilter: 'ALL' | MaterialCategoryDb = MATERIAL_CATEGORY_OPTIONS.some(
+    (opt) => opt.value === rawCategory,
+  )
+    ? (rawCategory as MaterialCategoryDb)
+    : 'ALL'
+
+  const loadMaterials = useCallback(async () => {
+    setMaterialsLoading(true)
+    setMaterialsError(null)
+    try {
+      const rows = await fetchStudyMaterials()
+      setMaterials(rows)
+    } catch (err) {
+      setMaterialsError(formatSupabaseError(err, 'Unable to load study materials.'))
+    } finally {
+      setMaterialsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+
+    fetchStudyMaterials()
+      .then((rows) => {
+        if (cancelled) return
+        setMaterials(rows)
+        setMaterialsError(null)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setMaterialsError(formatSupabaseError(err, 'Unable to load study materials.'))
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setMaterialsLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (previewMaterial && !dialog.open) {
+      dialog.showModal()
+    } else if (!previewMaterial && dialog.open) {
+      dialog.close()
+    }
+  }, [previewMaterial])
+
+  const updateHierarchyParam = (updates: Record<string, string>) => {
+    const next = new URLSearchParams(searchParams)
+    for (const [key, val] of Object.entries(updates)) {
+      if (!val || val === 'ALL') {
+        next.delete(key)
+      } else {
+        next.set(key, val)
+      }
+    }
+    setSearchParams(next, { replace: true })
+  }
+
+  const availableCourses = useMemo(
+    () =>
+      collegeId
+        ? catalog.degreeCourses.filter((c) => c.collegeId === collegeId)
+        : catalog.degreeCourses,
+    [catalog.degreeCourses, collegeId],
+  )
+
+  const availableBranches = useMemo(
+    () =>
+      courseId
+        ? catalog.branches.filter((b) => b.degreeCourseId === courseId)
+        : availableCourses.length > 0
+          ? catalog.branches.filter((b) =>
+              availableCourses.some((c) => c.id === b.degreeCourseId),
+            )
+          : catalog.branches,
+    [availableCourses, catalog.branches, courseId],
+  )
+
+  const availableSemesters = useMemo(
+    () =>
+      branchId
+        ? catalog.semesters.filter((s) => s.branchId === branchId)
+        : catalog.semesters.filter((s) =>
+            availableBranches.some((b) => b.id === s.branchId),
+          ),
+    [availableBranches, branchId, catalog.semesters],
+  )
+
+  const availableSubjects = useMemo(
+    () =>
+      semesterId
+        ? catalog.subjects.filter((s) => s.semesterId === semesterId)
+        : catalog.subjects.filter((s) =>
+            availableSemesters.some((sem) => sem.id === s.semesterId),
+          ),
+    [availableSemesters, catalog.subjects, semesterId],
+  )
+
+  const availableUnits = useMemo(
+    () =>
+      subjectId
+        ? catalog.units.filter((u) => u.subjectId === subjectId)
+        : catalog.units.filter((u) =>
+            availableSubjects.some((sub) => sub.id === u.subjectId),
+          ),
+    [availableSubjects, catalog.units, subjectId],
+  )
+
+  const filteredMaterials = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return materials.filter((item) => {
+      if (collegeId && item.collegeId !== collegeId) return false
+      if (courseId && item.degreeCourseId !== courseId) return false
+      if (branchId && item.branchId !== branchId) return false
+      if (semesterId && item.semesterId !== semesterId) return false
+      if (subjectId && item.subjectId !== subjectId) return false
+      if (unitId && item.unitId !== unitId) return false
+      if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false
+      if (!q) return true
+
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.subjectCode.toLowerCase().includes(q) ||
+        item.subjectName.toLowerCase().includes(q) ||
+        (item.unitTitle?.toLowerCase().includes(q) ?? false) ||
+        item.uploaderName.toLowerCase().includes(q)
+      )
+    })
+  }, [
+    branchId,
+    categoryFilter,
+    collegeId,
+    courseId,
+    materials,
+    searchQuery,
+    semesterId,
+    subjectId,
+    unitId,
+  ])
+
+  const handleDownload = async (item: StudyMaterialItem) => {
+    window.open(item.publicUrl, '_blank', 'noopener,noreferrer')
+    try {
+      await incrementMaterialDownload(item.id)
+      setMaterials((prev) =>
+        prev.map((m) =>
+          m.id === item.id ? { ...m, downloadCount: m.downloadCount + 1 } : m,
+        ),
+      )
+    } catch {
+      // Download file already opened; non-fatal if telemetry RPC fails.
+    }
+  }
+
+  const combinedError = hierarchyError || materialsError
+  const isLoading = hierarchyLoading || materialsLoading
+
+  return (
+    <PageContainer
+      eyebrow="Live Academic Catalog"
+      title="Explore Academic Resources"
+      description="Filter real student-shared notes, PYQs, assignments, and practical manuals across the PostgreSQL academic hierarchy."
+      actions={
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="accent">
+            <Link to="/upload">
+              <UploadCloud className="size-4" aria-hidden="true" />
+              <span>Share Material</span>
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/communities">Communities</Link>
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-6">
+        {combinedError ? (
+          <Card>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5 text-xs">
+              <div className="flex items-start gap-2.5 text-destructive">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold">Unable to load live Supabase data</p>
+                  <p className="mt-0.5 text-muted-foreground">{combinedError}</p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void reloadHierarchy()
+                  void loadMaterials()
+                }}
+              >
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+                <span>Retry</span>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2">
+                <FolderTree className="size-4 text-brand-accent-text" aria-hidden="true" />
+                <CardTitle as="h2">7-Level Academic Hierarchy Filter</CardTitle>
+              </span>
+              <Badge variant="outline" className="font-mono">
+                {catalog.colleges.length} {catalog.colleges.length === 1 ? 'college' : 'colleges'} ·{' '}
+                {catalog.subjects.length} subjects · {catalog.units.length} units
+              </Badge>
+            </div>
+            <CardDescription>
+              Select College → Degree Course → Branch → Semester → Subject → Unit to narrow
+              study materials.
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <select
+                aria-label="Filter by college"
+                value={collegeId}
+                onChange={(e) =>
+                  updateHierarchyParam({
+                    college: e.target.value,
+                    course: '',
+                    branch: '',
+                    sem: '',
+                    subject: '',
+                    unit: '',
+                  })
+                }
+                className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
+              >
+                <option value="">All Colleges ({catalog.colleges.length})</option>
+                {catalog.colleges.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.shortCode})
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by degree course"
+                value={courseId}
+                onChange={(e) =>
+                  updateHierarchyParam({
+                    course: e.target.value,
+                    branch: '',
+                    sem: '',
+                    subject: '',
+                    unit: '',
+                  })
+                }
+                className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
+              >
+                <option value="">All Degree Courses ({availableCourses.length})</option>
+                {availableCourses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.shortCode} · {c.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by branch"
+                value={branchId}
+                onChange={(e) =>
+                  updateHierarchyParam({
+                    branch: e.target.value,
+                    sem: '',
+                    subject: '',
+                    unit: '',
+                  })
+                }
+                className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
+              >
+                <option value="">All Branches ({availableBranches.length})</option>
+                {availableBranches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.shortCode} · {b.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by semester"
+                value={semesterId}
+                onChange={(e) =>
+                  updateHierarchyParam({
+                    sem: e.target.value,
+                    subject: '',
+                    unit: '',
+                  })
+                }
+                className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
+              >
+                <option value="">All Semesters ({availableSemesters.length})</option>
+                {availableSemesters.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by subject"
+                value={subjectId}
+                onChange={(e) =>
+                  updateHierarchyParam({
+                    subject: e.target.value,
+                    unit: '',
+                  })
+                }
+                className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
+              >
+                <option value="">All Subjects ({availableSubjects.length})</option>
+                {availableSubjects.map((sub) => (
+                  <option key={sub.id} value={sub.id}>
+                    {sub.code} · {sub.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by unit"
+                value={unitId}
+                onChange={(e) => updateHierarchyParam({ unit: e.target.value })}
+                className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
+              >
+                <option value="">All Units ({availableUnits.length})</option>
+                {availableUnits.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    Unit {u.unitNumber} · {u.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative flex-1 sm:max-w-md">
+                <Search
+                  className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <label htmlFor="public-explore-search" className="visually-hidden">
+                  Search study materials
+                </label>
+                <Input
+                  id="public-explore-search"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search title, subject code, unit, or contributor..."
+                  className="ps-10"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by category">
+                <button
+                  type="button"
+                  aria-pressed={categoryFilter === 'ALL'}
+                  onClick={() => updateHierarchyParam({ category: 'ALL' })}
+                  className={cn(
+                    'rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
+                    categoryFilter === 'ALL'
+                      ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
+                      : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  All
+                </button>
+                {MATERIAL_CATEGORY_OPTIONS.map((opt) => {
+                  const active = categoryFilter === opt.value
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => updateHierarchyParam({ category: opt.value })}
+                      className={cn(
+                        'rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
+                        active
+                          ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
+                          : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {isLoading ? (
+          <Card>
+            <CardContent className="flex items-center justify-center gap-2.5 p-10 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin text-brand-accent-text" aria-hidden="true" />
+              <span>Loading academic catalog from Supabase...</span>
+            </CardContent>
+          </Card>
+        ) : filteredMaterials.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filteredMaterials.map((item) => (
+              <Card key={item.id} interactive className="flex flex-col justify-between">
+                <CardHeader className="gap-2.5 pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="accent" className="font-mono text-[11px]">
+                        <FileText className="size-3" aria-hidden="true" />
+                        {item.fileExtensionLabel} · {item.fileSizeLabel}
+                      </Badge>
+                      <Badge variant="secondary">{item.categoryLabel}</Badge>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                      <ThumbsUp className="size-3.5" aria-hidden="true" />
+                      {item.upvoteCount}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <CardTitle as="h3" className="text-base leading-snug">
+                      {item.title}
+                    </CardTitle>
+                    <p className="text-xs font-medium text-muted-foreground">
+                      <span className="font-mono text-foreground/85">{item.subjectCode}</span>
+                      {' · '}
+                      {item.subjectName}
+                      {item.unitNumber !== null ? ` · Unit ${item.unitNumber}` : ''}
+                    </p>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="space-y-3 pb-4">
+                  {item.description ? (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {item.description}
+                    </p>
+                  ) : null}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5">
+                      <User className="size-3.5" aria-hidden="true" />
+                      {item.uploaderName}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="size-3.5" aria-hidden="true" />
+                      {item.uploadDateLabel}
+                    </span>
+                    <span className="font-mono">{item.downloadCount} downloads</span>
+                  </div>
+                </CardContent>
+
+                <CardFooter className="flex items-center gap-2 border-t border-border px-5 py-3.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => setPreviewMaterial(item)}
+                  >
+                    <Eye className="size-3.5" aria-hidden="true" />
+                    <span>Preview</span>
+                  </Button>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => void handleDownload(item)}
+                  >
+                    <Download className="size-3.5" aria-hidden="true" />
+                    <span>Download</span>
+                  </Button>
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <Card>
+            <CardContent className="space-y-4 p-10 text-center">
+              <p className="text-base font-semibold text-foreground">
+                {materials.length === 0
+                  ? 'No study materials uploaded yet'
+                  : 'No materials match your current filters'}
+              </p>
+              <p className="mx-auto max-w-md text-xs leading-relaxed text-muted-foreground">
+                {materials.length === 0
+                  ? `Connected to Supabase (${catalog.subjects.length} seeded subjects and ${catalog.units.length} units ready). Sign in to upload the first notes, PYQ, or lab manual!`
+                  : 'Try clearing the search query or selecting a broader subject/category filter.'}
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
+                {materials.length > 0 ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSearchQuery('')
+                      setSearchParams(new URLSearchParams(), { replace: true })
+                    }}
+                  >
+                    Reset Filters
+                  </Button>
+                ) : null}
+                <Button asChild variant="accent" size="sm">
+                  <Link to="/upload">
+                    <span>Upload First Material</span>
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <dialog
+          ref={dialogRef}
+          aria-labelledby={dialogTitleId}
+          onCancel={(e) => {
+            e.preventDefault()
+            setPreviewMaterial(null)
+          }}
+          onClick={(e) => {
+            if (e.target === dialogRef.current) setPreviewMaterial(null)
+          }}
+          className="stusync-dialog m-auto w-[min(94dvw,48rem)] max-h-[90dvh] overflow-auto rounded-xl border border-border bg-card p-0 text-card-foreground shadow-2xl"
+        >
+          {previewMaterial ? (
+            <div className="flex flex-col">
+              <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="accent" className="font-mono">
+                      {previewMaterial.fileExtensionLabel} · {previewMaterial.fileSizeLabel}
+                    </Badge>
+                    <Badge variant="secondary">{previewMaterial.categoryLabel}</Badge>
+                  </div>
+                  <h2 id={dialogTitleId} className="font-heading text-lg font-bold text-foreground">
+                    {previewMaterial.title}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {previewMaterial.subjectCode} · {previewMaterial.subjectName}
+                    {previewMaterial.unitNumber !== null
+                      ? ` · Unit ${previewMaterial.unitNumber}: ${previewMaterial.unitTitle}`
+                      : ''}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setPreviewMaterial(null)}
+                  aria-label="Close preview"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </Button>
+              </div>
+
+              <div className="space-y-4 p-6">
+                {previewMaterial.mimeType === 'application/pdf' ? (
+                  <iframe
+                    src={previewMaterial.publicUrl}
+                    title={previewMaterial.title}
+                    className="h-[55dvh] w-full rounded-xl border border-border bg-background"
+                  />
+                ) : previewMaterial.mimeType.startsWith('image/') ? (
+                  <img
+                    src={previewMaterial.publicUrl}
+                    alt={previewMaterial.title}
+                    className="max-h-[55dvh] w-full rounded-xl border border-border object-contain bg-background"
+                  />
+                ) : (
+                  <div className="rounded-xl border border-border bg-background p-6 text-center text-xs text-muted-foreground">
+                    Inline preview is available for PDF and image files. Click Download to open{' '}
+                    <span className="font-mono text-foreground">{previewMaterial.fileName}</span>.
+                  </div>
+                )}
+                {previewMaterial.description ? (
+                  <p className="text-sm text-muted-foreground">{previewMaterial.description}</p>
+                ) : null}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-border bg-background/60 px-6 py-4">
+                <Button variant="ghost" onClick={() => setPreviewMaterial(null)}>
+                  Close
+                </Button>
+                <Button
+                  variant="accent"
+                  onClick={() => void handleDownload(previewMaterial)}
+                >
+                  <Download className="size-4" aria-hidden="true" />
+                  <span>Download</span>
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </dialog>
+      </div>
+    </PageContainer>
+  )
+}

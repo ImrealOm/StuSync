@@ -1,0 +1,446 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   StuSync Obsidian Design System Tokens (Tailwind v4 + Shadcn UI compatible)
+   Default theme: Dark Mode (Obsidian Black). Supports Light & Dark Modes.
+   ========================================================================== */
+:root {
+  color-scheme: dark light;
+
+  --target-size: 24px;
+  --radius: 0.75rem; /* 12px */
+
+  /* Light Mode Tokens */
+  --background: #fafafa;
+  --foreground: #18181b;
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+  --primary: #18181b;
+  --primary-foreground: #fafafa;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --brand-accent: #a3e635;
+  --brand-accent-foreground: #18181b;
+  --brand-accent-text: #3f6212;
+  --brand-accent-subtle: #ecfccb;
+  --brand-accent-border: #bef264;
+  --destructive: #b91c1c;
+  --destructive-foreground: #fafafa;
+  --border: #e4e4e7;
+  --input: #71717a;
+  --ring: #3f6212;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+:root.light {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  /* Obsidian Black Dark Mode Tokens */
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #18181b;
+  --card-foreground: #fafafa;
+  --popover: #18181b;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #18181b;
+  --secondary: #27272a;
+  --secondary-foreground: #fafafa;
+  --muted: #18181b;
+  --muted-foreground: #a1a1aa;
+  --accent: #27272a;
+  --accent-foreground: #fafafa;
+  --brand-accent: #a3e635;
+  --brand-accent-foreground: #09090b;
+  --brand-accent-text: #a3e635;
+  --brand-accent-subtle: rgba(163, 230, 53, 0.12);
+  --brand-accent-border: rgba(163, 230, 53, 0.32);
+  --destructive: #f87171;
+  --destructive-foreground: #18181b;
+  --border: #27272a;
+  --input: #52525b;
+  --ring: #a3e635;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-accent-foreground: var(--brand-accent-foreground);
+  --color-brand-accent-text: var(--brand-accent-text);
+  --color-brand-accent-subtle: var(--brand-accent-subtle);
+  --color-brand-accent-border: var(--brand-accent-border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans:
+    "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading:
+    "Space Grotesk Variable", "Space Grotesk", "Inter Variable", ui-sans-serif, system-ui,
+    -apple-system, sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    scroll-padding-top: 5rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    margin: 0;
+    min-block-size: 100dvh;
+    background-color: var(--background);
+    color: var(--foreground);
+    overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.025em;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  :where(a, code) {
+    overflow-wrap: anywhere;
+  }
+
+  :where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  :where(
+    button,
+    select,
+    textarea,
+    input:not([type="checkbox"], [type="radio"]),
+    [role="button"],
+    nav a
+  ) {
+    min-block-size: var(--target-size);
+    min-inline-size: var(--target-size);
+  }
+}
+
+/* ==========================================================================
+   Micro-Interactions & Surface Utilities
+   ========================================================================== */
+.surface-card {
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .surface-card-interactive {
+    transition:
+      border-color 180ms ease,
+      background-color 180ms ease,
+      transform 180ms ease;
+  }
+
+  .surface-card-interactive:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* ==========================================================================
+   Accessible Visually Hidden & Skip Link Utilities
+   ========================================================================== */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus-visible {
+  position: fixed;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 100;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius);
+  background-color: var(--brand-accent);
+  color: var(--brand-accent-foreground);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.25);
+}
+
+/* ==========================================================================
+   Responsive Header Navigation (Native Popover + Dynamic Row Fit)
+   ========================================================================== */
+@supports not selector(:popover-open) {
+  [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+.site-header .header-inner > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.site-header .menu-button {
+  anchor-name: --menu-button;
+}
+
+.site-header .site-menu {
+  position: fixed;
+  inset: auto;
+  /* Fallback offset for browsers without CSS Anchor Positioning */
+  inset-block-start: 4.5rem;
+  inset-block-start: anchor(--menu-button bottom);
+  inset-inline-end: 1rem;
+  inline-size: min(86dvw, 21rem);
+  max-inline-size: calc(100dvw - 2rem);
+  block-size: fit-content;
+  max-block-size: calc(100dvh - 6rem);
+  margin-block-start: 0.5rem;
+  padding: 0.5rem;
+  overflow: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 16px 36px -8px rgb(0 0 0 / 0.25);
+}
+
+.site-header .site-menu:where(:popover-open, .\:popover-open) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-header .site-menu[popover] {
+    opacity: 0;
+    translate: 0 -0.35rem;
+    transition:
+      opacity 150ms ease,
+      translate 150ms ease,
+      display 150ms ease,
+      overlay 150ms ease;
+    transition-behavior: allow-discrete;
+  }
+
+  .site-header .site-menu:where(:popover-open, .\:popover-open) {
+    opacity: 1;
+    translate: 0 0;
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 -0.35rem;
+    }
+  }
+}
+
+.site-header[data-measuring="true"] .site-menu,
+.site-header[data-measuring="true"] .site-menu * {
+  transition: none !important;
+}
+
+.site-header.is-wide .menu-button {
+  display: none;
+}
+
+.site-header.is-wide .site-menu {
+  position: static;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.25rem;
+  inline-size: auto;
+  max-inline-size: none;
+  block-size: auto;
+  max-block-size: none;
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  opacity: 1;
+  translate: none;
+}
+
+.site-header.is-wide .site-menu::backdrop {
+  display: none;
+}
+
+.site-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  text-decoration: none;
+  border-inline-start: 2px solid transparent;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.site-nav-link:hover {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.site-nav-link[aria-current="page"] {
+  background-color: var(--secondary);
+  color: var(--foreground);
+  font-weight: 600;
+  border-inline-start-color: var(--brand-accent-text);
+}
+
+.site-header.is-wide .site-nav-link {
+  border-inline-start: 0;
+  border-block-end: 2px solid transparent;
+}
+
+.site-header.is-wide .site-nav-link[aria-current="page"] {
+  border-block-end-color: var(--brand-accent-text);
+}
+
+@media (forced-colors: active) {
+  .site-nav-link[aria-current="page"] {
+    outline: 2px solid Highlight;
+    border-color: Highlight;
+  }
+}
+
+/* ==========================================================================
+   Authenticated Workspace Popovers, Dialog Backdrop & Mobile Safe Area
+   ========================================================================== */
+.stusync-dialog::backdrop {
+  background: rgb(9 9 11 / 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.anchored-popover {
+  position: fixed;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 18px 40px -10px rgb(0 0 0 / 0.35);
+}
+
+@supports (position-area: block-end) {
+  .anchored-popover {
+    inset: auto;
+    margin: 0.5rem 0 0 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  .anchored-popover {
+    inset-block-start: 4.25rem;
+    inset-inline-end: 1rem;
+    margin: 0;
+  }
+}
+
+.workspace-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  margin: 0;
+  block-size: 100dvh;
+  inline-size: min(85dvw, 19rem);
+}
+
+.mobile-bottom-nav {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 767px) {
+  html:has(.mobile-bottom-nav) {
+    scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}

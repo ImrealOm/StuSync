@@ -1,0 +1,66 @@
+import type { HTMLAttributes } from 'react'
+import { cn } from '@/lib/utils'
+
+export interface CardProps extends HTMLAttributes<HTMLDivElement> {
+  interactive?: boolean
+}
+
+export function Card({ className, interactive = false, ...props }: CardProps) {
+  return (
+    <div
+      className={cn(
+        'rounded-xl border border-border bg-card text-card-foreground',
+        interactive
+          ? 'surface-card-interactive hover:border-foreground/25'
+          : 'surface-card',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn('flex flex-col gap-1.5 p-6', className)} {...props} />
+}
+
+export interface CardTitleProps extends HTMLAttributes<HTMLHeadingElement> {
+  as?: 'h2' | 'h3' | 'h4'
+}
+
+export function CardTitle({ as: Heading = 'h3', className, ...props }: CardTitleProps) {
+  return (
+    <Heading
+      className={cn(
+        'text-base font-semibold leading-snug tracking-tight text-foreground',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function CardDescription({
+  className,
+  ...props
+}: HTMLAttributes<HTMLParagraphElement>) {
+  return (
+    <p
+      className={cn('text-sm leading-relaxed text-muted-foreground', className)}
+      {...props}
+    />
+  )
+}
+
+export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn('px-6 pb-6', className)} {...props} />
+}
+
+export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn('flex items-center gap-3 border-t border-border px-6 py-4', className)}
+      {...props}
+    />
+  )
+}

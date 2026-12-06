@@ -1,0 +1,6 @@
+export { CommunityPreviewSection } from '@/features/landing/CommunityPreviewSection'
+export { FaqSection } from '@/features/landing/FaqSection'
+export { FeaturesSection } from '@/features/landing/FeaturesSection'
+export { HeroSection } from '@/features/landing/HeroSection'
+export { HowItWorksSection } from '@/features/landing/HowItWorksSection'
+export { ProblemSection } from '@/features/landing/ProblemSection'

@@ -1,0 +1,129 @@
+import { BookOpen, Loader2 } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Badge, Button, Card, CardContent } from '@/components/ui'
+import { useDashboard } from '@/features/dashboard/dashboard-store'
+import { DashboardPageHeader } from '@/features/dashboard/DashboardPageHeader'
+import { ResourceCard } from '@/features/dashboard/ResourceCard'
+import { cn } from '@/lib/utils'
+
+export function DashboardSubjectsPage() {
+  const { profile, catalog, materials, loading } = useDashboard()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectedCode = searchParams.get('code') ?? 'ALL'
+
+  const selectSubject = (code: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (code === 'ALL') {
+      next.delete('code')
+    } else {
+      next.set('code', code)
+    }
+    setSearchParams(next, { replace: true })
+  }
+
+  const visibleMaterials =
+    selectedCode === 'ALL'
+      ? materials
+      : materials.filter((item) => item.subjectCode === selectedCode)
+
+  return (
+    <div className="space-y-6">
+      <DashboardPageHeader
+        eyebrow="Academic Curriculum"
+        title="Subjects"
+        description={
+          profile?.collegeName
+            ? `Browse subjects and unit resources for ${profile.collegeName}${profile.branchName ? ` · ${profile.branchName}` : ''}.`
+            : 'Browse database-driven subjects and unit materials.'
+        }
+      />
+
+      {loading && catalog.subjects.length === 0 ? (
+        <Card>
+          <CardContent className="flex items-center justify-center gap-2 p-8 text-xs text-muted-foreground">
+            <Loader2 className="size-4 animate-spin text-brand-accent-text" aria-hidden="true" />
+            <span>Loading subjects from PostgreSQL...</span>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => selectSubject('ALL')}
+            className={cn(
+              'flex items-center justify-between rounded-xl border p-4 text-start transition-colors cursor-pointer',
+              selectedCode === 'ALL'
+                ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
+                : 'border-border bg-card text-foreground hover:border-foreground/30',
+            )}
+          >
+            <div>
+              <p className="text-sm font-semibold">All Subjects</p>
+              <p className="text-xs opacity-80">Combined subject feed</p>
+            </div>
+            <Badge variant="outline" className="font-mono">
+              {materials.length}
+            </Badge>
+          </button>
+
+          {catalog.subjects.map((subject) => {
+            const count = materials.filter((r) => r.subjectId === subject.id).length
+            const unitCount = catalog.units.filter((u) => u.subjectId === subject.id).length
+            const active = selectedCode === subject.code
+            return (
+              <button
+                key={subject.id}
+                type="button"
+                onClick={() => selectSubject(subject.code)}
+                className={cn(
+                  'flex flex-col justify-between gap-2 rounded-xl border p-4 text-start transition-colors cursor-pointer',
+                  active
+                    ? 'border-brand-accent-border bg-brand-accent-subtle'
+                    : 'border-border bg-card hover:border-foreground/30',
+                )}
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <Badge variant={active ? 'accent' : 'outline'} className="font-mono">
+                    {subject.code}
+                  </Badge>
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <BookOpen className="size-3.5" aria-hidden="true" />
+                    {count}
+                  </span>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-foreground">{subject.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {unitCount} {unitCount === 1 ? 'unit' : 'units'}
+                    {subject.credits !== null
+                      ? ` · ${subject.credits} ${subject.credits === 1 ? 'credit' : 'credits'}`
+                      : ''}
+                  </p>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {visibleMaterials.length > 0 ? (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {visibleMaterials.map((resource) => (
+            <ResourceCard key={resource.id} resource={resource} />
+          ))}
+        </div>
+      ) : (
+        <Card>
+          <CardContent className="space-y-3 p-8 text-center">
+            <p className="text-sm text-muted-foreground">
+              No materials uploaded for this subject yet.
+            </p>
+            <Button asChild variant="accent" size="sm">
+              <Link to="/dashboard/upload">Upload Study Material</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}
