@@ -136,14 +136,16 @@ function extractOAuthProfileMetadata(user: User): {
     .join(' ')
   const emailPrefix = user.email ? user.email.split('@')[0]?.trim() || '' : ''
 
-  const fullName =
+  const rawFullName =
     pickString('full_name') ||
     pickString('name') ||
     combinedGivenFamily ||
     emailPrefix ||
     'Student'
+  const fullName = rawFullName.slice(0, 120).trim() || 'Student'
 
-  const avatarUrl = pickString('avatar_url') || pickString('picture') || null
+  const rawAvatar = pickString('avatar_url') || pickString('picture')
+  const avatarUrl = /^https:\/\//i.test(rawAvatar) ? rawAvatar : null
 
   return { fullName, avatarUrl }
 }

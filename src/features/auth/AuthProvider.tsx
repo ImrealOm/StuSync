@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -87,26 +88,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .filter(Boolean)
           .join(' '),
   )
+  const inflightProfileSyncRef = useRef<{
+    userId: string
+    promise: Promise<StudentProfile | null>
+  } | null>(null)
 
-  const syncProfileForUser = useCallback(async (activeUser: User | null) => {
-    if (!activeUser || !supabase) {
-      setProfile(null)
-      setProfileLoading(false)
-      return
-    }
+  const syncProfileForUser = useCallback(
+    async (activeUser: User | null): Promise<StudentProfile | null> => {
+      if (!activeUser || !supabase) {
+        inflightProfileSyncRef.current = null
+        setProfile(null)
+        setProfileLoading(false)
+        return null
+      }
 
-    setProfileLoading(true)
-    try {
-      const loaded = await ensureStudentProfile(activeUser)
-      setProfile(loaded)
-    } catch (err) {
-      setAuthError(
-        formatSupabaseError(err, 'Unable to load your student profile.'),
-      )
-    } finally {
-      setProfileLoading(false)
-    }
-  }, [])
+      const inflight = inflightProfileSyncRef.current
+      if (inflight && inflight.userId === activeUser.id) {
+        return inflight.promise
+      }
+
+      setProfileLoading(true)
+      const syncEntry: {
+        userId: string
+        promise: Promise<StudentProfile | null>
+      } = {
+        userId: activeUser.id,
+        promise: Promise.resolve(null),
+      }
+      inflightProfileSyncRef.current = syncEntry
+
+      syncEntry.promise = (async () => {
+        try {
+          const loaded = await ensureStudentProfile(activeUser)
+          if (inflightProfileSyncRef.current === syncEntry) {
+            setProfile(loaded)
+          }
+          return loaded
+        } catch (err) {
+          if (inflightProfileSyncRef.current === syncEntry) {
+            setAuthError(
+              formatSupabaseError(err, 'Unable to load your student profile.'),
+            )
+          }
+          return null
+        } finally {
+          if (inflightProfileSyncRef.current === syncEntry) {
+            inflightProfileSyncRef.current = null
+            setProfileLoading(false)
+          }
+        }
+      })()
+
+      return syncEntry.promise
+    },
+    [],
+  )
 
   useEffect(() => {
     const client = supabase
@@ -225,15 +261,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      })
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
 
-      if (error) {
+        if (error) {
+          const parsed = getSafeAuthError(
+            error,
+            'Sign in failed. Check your credentials.',
+          )
+          return {
+            ok: false,
+            error: parsed.message,
+            emailNotConfirmed: parsed.emailNotConfirmed,
+          }
+        }
+
+        if (!data.session || !data.user) {
+          return {
+            ok: false,
+            error:
+              'Sign in did not return an active session. Verify your email confirmation status and try again.',
+          }
+        }
+
+        setSession(data.session)
+        setUser(data.user)
+        setAuthError(null)
+        const loadedProfile = await syncProfileForUser(data.user)
+        return {
+          ok: true,
+          profileCompleted: isProfileCompleted(loadedProfile),
+        }
+      } catch (err) {
         const parsed = getSafeAuthError(
-          error,
-          'Sign in failed. Check your credentials.',
+          err,
+          'Unable to reach authentication server. Check your connection and try again.',
         )
         return {
           ok: false,
@@ -241,14 +306,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           emailNotConfirmed: parsed.emailNotConfirmed,
         }
       }
-
-      setSession(data.session)
-      setUser(data.user)
-      setAuthError(null)
-      if (data.user) {
-        await syncProfileForUser(data.user)
-      }
-      return { ok: true }
     },
     [syncProfileForUser],
   )
@@ -281,47 +338,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ? `${window.location.origin}/auth/callback?next=/onboarding`
           : undefined
 
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          emailRedirectTo,
-          data: {
-            full_name: trimmedName,
+      try {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            emailRedirectTo,
+            data: {
+              full_name: trimmedName,
+            },
           },
-        },
-      })
+        })
 
-      if (error) {
-        const parsed = getSafeAuthError(error, 'Account creation failed.')
+        if (error) {
+          const parsed = getSafeAuthError(error, 'Account creation failed.')
+          return {
+            ok: false,
+            error: parsed.message,
+          }
+        }
+
+        // Supabase returns empty identities when email already exists and enumeration protection is on
+        if (
+          data.user &&
+          Array.isArray(data.user.identities) &&
+          data.user.identities.length === 0
+        ) {
+          return {
+            ok: false,
+            error:
+              'An account with this email already exists. Try signing in or resetting your password.',
+          }
+        }
+
+        if (data.session && data.user) {
+          setSession(data.session)
+          setUser(data.user)
+          setAuthError(null)
+          await syncProfileForUser(data.user)
+          return { ok: true, needsEmailConfirmation: false }
+        }
+
+        return { ok: true, needsEmailConfirmation: true }
+      } catch (err) {
+        const parsed = getSafeAuthError(
+          err,
+          'Account creation failed due to a network or server error.',
+        )
         return {
           ok: false,
           error: parsed.message,
         }
       }
-
-      // Supabase returns empty identities when email already exists and enumeration protection is on
-      if (
-        data.user &&
-        Array.isArray(data.user.identities) &&
-        data.user.identities.length === 0
-      ) {
-        return {
-          ok: false,
-          error:
-            'An account with this email already exists. Try signing in or resetting your password.',
-        }
-      }
-
-      if (data.session && data.user) {
-        setSession(data.session)
-        setUser(data.user)
-        setAuthError(null)
-        await syncProfileForUser(data.user)
-        return { ok: true, needsEmailConfirmation: false }
-      }
-
-      return { ok: true, needsEmailConfirmation: true }
     },
     [syncProfileForUser],
   )
@@ -342,15 +410,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ? `${window.location.origin}/auth/callback?next=/onboarding`
           : undefined
 
-      const { error } = await supabase.auth.resend({
-        type: 'signup',
-        email: email.trim(),
-        options: { emailRedirectTo },
-      })
+      try {
+        const { error } = await supabase.auth.resend({
+          type: 'signup',
+          email: email.trim(),
+          options: { emailRedirectTo },
+        })
 
-      if (error) {
+        if (error) {
+          const parsed = getSafeAuthError(
+            error,
+            'Failed to resend confirmation email.',
+          )
+          return {
+            ok: false,
+            error: parsed.message,
+          }
+        }
+
+        return { ok: true }
+      } catch (err) {
         const parsed = getSafeAuthError(
-          error,
+          err,
           'Failed to resend confirmation email.',
         )
         return {
@@ -358,8 +439,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           error: parsed.message,
         }
       }
-
-      return { ok: true }
     },
     [],
   )
@@ -380,13 +459,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ? `${window.location.origin}/reset-password`
           : undefined
 
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo,
-      })
+      try {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo,
+        })
 
-      if (error) {
+        if (error) {
+          const parsed = getSafeAuthError(
+            error,
+            'Unable to send password reset email.',
+          )
+          return {
+            ok: false,
+            error: parsed.message,
+          }
+        }
+
+        return { ok: true }
+      } catch (err) {
         const parsed = getSafeAuthError(
-          error,
+          err,
           'Unable to send password reset email.',
         )
         return {
@@ -394,8 +486,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           error: parsed.message,
         }
       }
-
-      return { ok: true }
     },
     [],
   )
@@ -419,35 +509,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ...(currentPassword ? { current_password: currentPassword } : {}),
       }
 
-      const { data, error } = await supabase.auth.updateUser(attributes)
+      try {
+        const { data, error } = await supabase.auth.updateUser(attributes)
 
-      if (error) {
-        const parsed = getSafeAuthError(error, 'Unable to update password.')
+        if (error) {
+          const parsed = getSafeAuthError(error, 'Unable to update password.')
+          return {
+            ok: false,
+            error: parsed.message,
+          }
+        }
+
+        if (data.user) {
+          setUser(data.user)
+        }
+        setIsRecoverySession(false)
+        return { ok: true }
+      } catch (err) {
+        const parsed = getSafeAuthError(err, 'Unable to update password.')
         return {
           ok: false,
           error: parsed.message,
         }
       }
-
-      if (data.user) {
-        setUser(data.user)
-      }
-      setIsRecoverySession(false)
-      return { ok: true }
     },
     [],
   )
 
   const signOut = useCallback(async () => {
-    if (!supabase) return
-    const { error } = await supabase.auth.signOut()
-    if (error) {
-      setAuthError(formatSupabaseError(error, 'Failed to sign out cleanly.'))
-      return
+    inflightProfileSyncRef.current = null
+    if (supabase) {
+      try {
+        const { error } = await supabase.auth.signOut()
+        if (error) {
+          await supabase.auth.signOut({ scope: 'local' })
+        }
+      } catch {
+        try {
+          await supabase.auth.signOut({ scope: 'local' })
+        } catch {
+          // Always clear local session state below
+        }
+      }
     }
     setSession(null)
     setUser(null)
     setProfile(null)
+    setProfileLoading(false)
     setIsRecoverySession(false)
     setAuthError(null)
   }, [])

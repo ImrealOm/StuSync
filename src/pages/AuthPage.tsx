@@ -172,8 +172,17 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
           }
           return
         }
-        navigate(redirectTarget, { replace: true })
+        navigate(
+          result.profileCompleted === false ? '/onboarding' : redirectTarget,
+          { replace: true },
+        )
       }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Authentication request failed. Please try again.',
+      )
     } finally {
       setSubmitting(false)
     }

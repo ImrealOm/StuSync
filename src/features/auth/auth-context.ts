@@ -7,6 +7,7 @@ export interface AuthActionResult {
   error?: string
   needsEmailConfirmation?: boolean
   emailNotConfirmed?: boolean
+  profileCompleted?: boolean
 }
 
 export interface SignUpWithEmailInput {
