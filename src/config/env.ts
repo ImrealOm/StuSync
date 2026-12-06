@@ -78,12 +78,25 @@ function isSecretOrServiceRoleKey(key: string): boolean {
   return jwtRole === 'service_role'
 }
 
-const rawSupabaseUrl = (import.meta.env.VITE_SUPABASE_URL?.trim() || '').replace(
+function normalizeEnvValue(raw: string | undefined): string {
+  const trimmed = raw?.trim() || ''
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim()
+  }
+  return trimmed
+}
+
+const rawSupabaseUrl = normalizeEnvValue(import.meta.env.VITE_SUPABASE_URL).replace(
   /\/+$/,
   '',
 )
-const rawPublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() || ''
-const rawAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() || ''
+const rawPublishableKey = normalizeEnvValue(
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+)
+const rawAnonKey = normalizeEnvValue(import.meta.env.VITE_SUPABASE_ANON_KEY)
 
 const hasUsablePublishableKey = !PLACEHOLDER_KEYS.has(rawPublishableKey)
 const hasUsableAnonKey = !PLACEHOLDER_KEYS.has(rawAnonKey)
@@ -124,7 +137,7 @@ function evaluateSupabaseConfig(): SupabaseConfigStatus {
       errorCode: 'missing_credentials',
       errorMessage:
         'Supabase environment variables are not configured yet.',
-      hint: 'Copy .env.example to .env.local and set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (or legacy VITE_SUPABASE_ANON_KEY).',
+      hint: 'For local dev, set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (or VITE_SUPABASE_ANON_KEY) in .env.local. On Vercel, add them for Production (or connect Supabase) and trigger a Redeploy.',
     }
   }
 

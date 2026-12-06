@@ -53,6 +53,16 @@ function isSecretOrServiceRoleKey(key) {
   return decodeJwtRole(key) === 'service_role'
 }
 
+function pickEnv(envVars, keys, isUsable) {
+  for (const key of keys) {
+    const value = (envVars[key] || '').trim()
+    if (value && isUsable(value)) {
+      return { key, value }
+    }
+  }
+  return { key: null, value: '' }
+}
+
 async function main() {
   const rootDir = process.cwd()
   const envVars = {
@@ -61,19 +71,38 @@ async function main() {
     ...process.env,
   }
 
-  const supabaseUrl = (envVars.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '')
-  const publishableKey = (envVars.VITE_SUPABASE_PUBLISHABLE_KEY || '').trim()
-  const legacyAnonKey = (envVars.VITE_SUPABASE_ANON_KEY || '').trim()
+  const resolvedUrl = pickEnv(
+    envVars,
+    ['VITE_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_URL'],
+    (val) => !PLACEHOLDER_URLS.has(val.replace(/\/+$/, '')),
+  )
+  const supabaseUrl = resolvedUrl.value.replace(/\/+$/, '')
 
-  const activeKey = !PLACEHOLDER_KEYS.has(publishableKey)
-    ? publishableKey
-    : !PLACEHOLDER_KEYS.has(legacyAnonKey)
-      ? legacyAnonKey
-      : ''
-  const keySource = !PLACEHOLDER_KEYS.has(publishableKey)
-    ? 'VITE_SUPABASE_PUBLISHABLE_KEY'
-    : !PLACEHOLDER_KEYS.has(legacyAnonKey)
-      ? 'VITE_SUPABASE_ANON_KEY (legacy)'
+  const resolvedPublishable = pickEnv(
+    envVars,
+    [
+      'VITE_SUPABASE_PUBLISHABLE_KEY',
+      'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+      'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY',
+      'SUPABASE_PUBLISHABLE_KEY',
+    ],
+    (val) => !PLACEHOLDER_KEYS.has(val),
+  )
+  const resolvedAnon = pickEnv(
+    envVars,
+    [
+      'VITE_SUPABASE_ANON_KEY',
+      'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+      'SUPABASE_ANON_KEY',
+    ],
+    (val) => !PLACEHOLDER_KEYS.has(val),
+  )
+
+  const activeKey = resolvedPublishable.value || resolvedAnon.value
+  const keySource = resolvedPublishable.key
+    ? resolvedPublishable.key
+    : resolvedAnon.key
+      ? `${resolvedAnon.key} (legacy)`
       : 'none'
 
   if (PLACEHOLDER_URLS.has(supabaseUrl) || !activeKey) {
