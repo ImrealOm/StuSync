@@ -5,11 +5,14 @@ import {
   ClipboardList,
   Compass,
   FileArchive,
+  FileText,
   FlaskConical,
   GitPullRequest,
   GraduationCap,
+  HelpCircle,
   Loader2,
   NotebookPen,
+  Sigma,
   TrendingUp,
   UploadCloud,
 } from 'lucide-react'
@@ -28,48 +31,38 @@ import { useAuth } from '@/features/auth'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
 import { DashboardPageHeader } from '@/features/dashboard/DashboardPageHeader'
 import { ResourceCard } from '@/features/dashboard/ResourceCard'
-import type { MaterialCategoryDb } from '@/types/database'
 
-const QUICK_CATEGORIES: ReadonlyArray<{
-  label: string
-  category: MaterialCategoryDb
-  to: string
-  icon: typeof NotebookPen
-  subtitle: string
-}> = [
-  {
-    label: 'Notes',
-    category: 'notes',
-    to: '/dashboard/explore?category=notes',
-    icon: NotebookPen,
-    subtitle: 'Unit-wise lecture notes',
-  },
-  {
-    label: 'Previous Year Papers',
-    category: 'pyq',
-    to: '/dashboard/pyqs',
-    icon: FileArchive,
-    subtitle: 'PYQs & question banks',
-  },
-  {
-    label: 'Assignments',
-    category: 'assignment',
-    to: '/dashboard/assignments',
-    icon: ClipboardList,
-    subtitle: 'Reference sheets & solutions',
-  },
-  {
-    label: 'Practicals',
-    category: 'lab_manual',
-    to: '/dashboard/practicals',
-    icon: FlaskConical,
-    subtitle: 'Lab manuals & viva guides',
-  },
-]
+const CATEGORY_ROUTE_MAP: Record<string, string> = {
+  pyqs: '/dashboard/pyqs',
+  assignments: '/dashboard/assignments',
+  practicals: '/dashboard/practicals',
+}
+
+function getCategoryIcon(slug: string) {
+  switch (slug) {
+    case 'notes':
+    case 'revision-material':
+      return NotebookPen
+    case 'pyqs':
+    case 'question-banks':
+      return FileArchive
+    case 'assignments':
+      return ClipboardList
+    case 'practicals':
+      return FlaskConical
+    case 'formula-sheets':
+      return Sigma
+    case 'viva-questions':
+      return HelpCircle
+    default:
+      return FileText
+  }
+}
 
 export function DashboardHomePage() {
   const { user } = useAuth()
-  const { profile, catalog, materials, requests, loading, searchQuery } = useDashboard()
+  const { profile, catalog, materials, requests, loading, searchQuery } =
+    useDashboard()
 
   const displayName = profile?.fullName || user?.email?.split('@')[0] || 'Student'
   const normalizedQuery = searchQuery.trim().toLowerCase()
@@ -87,6 +80,21 @@ export function DashboardHomePage() {
   }, [materials, normalizedQuery])
 
   const activeSubjects = useMemo(() => {
+    if (profile?.semesterId) {
+      const scoped = catalog.curriculumSubjects.filter(
+        (cs) => cs.semesterId === profile.semesterId,
+      )
+      if (scoped.length > 0) {
+        return scoped.map((cs) => ({
+          id: cs.id,
+          subjectId: cs.subjectId,
+          code: cs.subjectCode,
+          name: cs.subjectName,
+          isDemo: cs.isDemo,
+        }))
+      }
+    }
+
     if (profile?.branchId && profile.currentSemester) {
       const semIds = catalog.semesters
         .filter(
@@ -95,11 +103,48 @@ export function DashboardHomePage() {
             s.semesterNumber === profile.currentSemester,
         )
         .map((s) => s.id)
-      const scoped = catalog.subjects.filter((sub) => semIds.includes(sub.semesterId))
-      if (scoped.length > 0) return scoped
+      const scoped = catalog.curriculumSubjects.filter((cs) =>
+        semIds.includes(cs.semesterId),
+      )
+      if (scoped.length > 0) {
+        return scoped.map((cs) => ({
+          id: cs.id,
+          subjectId: cs.subjectId,
+          code: cs.subjectCode,
+          name: cs.subjectName,
+          isDemo: cs.isDemo,
+        }))
+      }
     }
-    return catalog.subjects.slice(0, 5)
-  }, [catalog.semesters, catalog.subjects, profile])
+
+    return catalog.subjects.slice(0, 6).map((sub) => ({
+      id: sub.id,
+      subjectId: sub.id,
+      code: sub.code,
+      name: sub.name,
+      isDemo: sub.isDemo,
+    }))
+  }, [
+    catalog.curriculumSubjects,
+    catalog.semesters,
+    catalog.subjects,
+    profile,
+  ])
+
+  const quickCategories = useMemo(
+    () =>
+      catalog.resourceCategories.slice(0, 6).map((cat) => ({
+        id: cat.id,
+        slug: cat.slug,
+        label: cat.name,
+        subtitle: cat.description ?? `Browse ${cat.name.toLowerCase()}`,
+        to:
+          CATEGORY_ROUTE_MAP[cat.slug] ??
+          `/dashboard/explore?category=${cat.slug}`,
+        icon: getCategoryIcon(cat.slug),
+      })),
+    [catalog.resourceCategories],
+  )
 
   const recentMaterials = useMemo(
     () => matchingMaterials.slice(0, 6),
@@ -137,7 +182,6 @@ export function DashboardHomePage() {
 
   return (
     <div className="space-y-8">
-      {/* 1. Personalized Welcome Message */}
       <DashboardPageHeader
         eyebrow="Student Workspace"
         title={`Welcome back, ${displayName}`}
@@ -164,7 +208,6 @@ export function DashboardHomePage() {
         }
       />
 
-      {/* 2. Academic Profile & 3. Quick Access Resource Categories */}
       <section
         aria-label="Academic profile and quick categories"
         className="grid gap-4 lg:grid-cols-12"
@@ -173,7 +216,10 @@ export function DashboardHomePage() {
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2">
-                <GraduationCap className="size-4 text-brand-accent-text" aria-hidden="true" />
+                <GraduationCap
+                  className="size-4 text-brand-accent-text"
+                  aria-hidden="true"
+                />
                 <CardTitle as="h2">Academic Profile</CardTitle>
               </span>
               <Badge variant={profile?.collegeId ? 'accent' : 'outline'}>
@@ -197,8 +243,10 @@ export function DashboardHomePage() {
                   Course &amp; Semester
                 </dt>
                 <dd className="mt-0.5 font-semibold text-foreground">
-                  {profile?.degreeCourseShortCode || '—'} ·{' '}
-                  {profile?.currentSemester ? `Semester ${profile.currentSemester}` : 'Unset'}
+                  {profile?.courseShortCode || '—'} ·{' '}
+                  {profile?.currentSemester
+                    ? `Semester ${profile.currentSemester}`
+                    : 'Unset'}
                 </dd>
               </div>
               <div className="rounded-xl border border-border bg-background p-3 sm:col-span-2">
@@ -216,7 +264,9 @@ export function DashboardHomePage() {
                 to="/dashboard/profile"
                 className="font-medium text-brand-accent-text hover:underline"
               >
-                {profile?.collegeId ? 'Edit academic profile →' : 'Complete profile setup →'}
+                {profile?.collegeId
+                  ? 'Edit academic profile →'
+                  : 'Complete profile setup →'}
               </Link>
               <Link
                 to="/dashboard/communities"
@@ -231,22 +281,25 @@ export function DashboardHomePage() {
         <Card className="lg:col-span-7">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
-              <CardTitle as="h2">Quick Access Resource Categories</CardTitle>
+              <CardTitle as="h2">Resource Categories</CardTitle>
               <Badge variant="secondary" className="font-mono">
                 {materials.length} total
               </Badge>
             </div>
             <CardDescription>
-              Jump directly to unit notes, PYQs, assignments, or practical lab manuals.
+              Loaded from Supabase — jump directly to notes, PYQs, question banks, and
+              practicals.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
-            {QUICK_CATEGORIES.map((item) => {
+            {quickCategories.map((item) => {
               const Icon = item.icon
-              const count = materials.filter((r) => r.category === item.category).length
+              const count = materials.filter(
+                (r) => r.categoryId === item.id,
+              ).length
               return (
                 <Link
-                  key={item.label}
+                  key={item.id}
                   to={item.to}
                   className="group flex items-start justify-between gap-3 rounded-xl border border-border bg-background p-4 transition-colors hover:border-foreground/30 hover:bg-accent/40"
                 >
@@ -254,9 +307,13 @@ export function DashboardHomePage() {
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card text-brand-accent-text">
                       <Icon className="size-4" aria-hidden="true" />
                     </span>
-                    <div>
-                      <p className="text-sm font-semibold text-foreground">{item.label}</p>
-                      <p className="text-xs text-muted-foreground">{item.subtitle}</p>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground">
+                        {item.label}
+                      </p>
+                      <p className="line-clamp-1 text-xs text-muted-foreground">
+                        {item.subtitle}
+                      </p>
                     </div>
                   </div>
                   <Badge variant="outline" className="font-mono">
@@ -269,20 +326,26 @@ export function DashboardHomePage() {
         </Card>
       </section>
 
-      {/* 4. Subjects */}
       <section aria-labelledby="subjects-section-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2
-              id="subjects-section-heading"
-              className="font-heading text-xl font-bold tracking-tight text-foreground"
-            >
-              Subjects
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id="subjects-section-heading"
+                className="font-heading text-xl font-bold tracking-tight text-foreground"
+              >
+                Subjects
+              </h2>
+              {activeSubjects.some((s) => s.isDemo) ? (
+                <Badge variant="outline" className="text-[11px]">
+                  Demo Curriculum
+                </Badge>
+              ) : null}
+            </div>
             <p className="text-xs text-muted-foreground">
               {profile?.branchName && profile.currentSemester
                 ? `Semester ${profile.currentSemester} · ${profile.branchName}`
-                : 'Available database-driven subjects'}
+                : 'Database-driven subjects'}
             </p>
           </div>
           <Link
@@ -297,14 +360,19 @@ export function DashboardHomePage() {
         {loading && activeSubjects.length === 0 ? (
           <Card>
             <CardContent className="flex items-center gap-2 p-6 text-xs text-muted-foreground">
-              <Loader2 className="size-4 animate-spin text-brand-accent-text" aria-hidden="true" />
+              <Loader2
+                className="size-4 animate-spin text-brand-accent-text"
+                aria-hidden="true"
+              />
               <span>Loading subjects from PostgreSQL...</span>
             </CardContent>
           </Card>
         ) : activeSubjects.length > 0 ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {activeSubjects.map((subject) => {
-              const count = materials.filter((r) => r.subjectId === subject.id).length
+              const count = materials.filter(
+                (r) => r.subjectId === subject.subjectId,
+              ).length
               return (
                 <Link
                   key={subject.id}
@@ -316,7 +384,10 @@ export function DashboardHomePage() {
                       <Badge variant="accent" className="font-mono text-[11px]">
                         {subject.code}
                       </Badge>
-                      <BookOpen className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                      <BookOpen
+                        className="size-3.5 text-muted-foreground"
+                        aria-hidden="true"
+                      />
                     </div>
                     <p className="text-sm font-semibold leading-snug text-foreground">
                       {subject.name}
@@ -338,7 +409,6 @@ export function DashboardHomePage() {
         )}
       </section>
 
-      {/* 5. Recently Uploaded Resources */}
       <section aria-labelledby="recent-resources-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -351,7 +421,7 @@ export function DashboardHomePage() {
             <p className="text-xs text-muted-foreground">
               {normalizedQuery
                 ? `Filtered by "${searchQuery}"`
-                : 'Latest study materials uploaded to Supabase'}
+                : 'Latest study materials available to you in Supabase'}
             </p>
           </div>
           <Link
@@ -366,7 +436,10 @@ export function DashboardHomePage() {
         {loading ? (
           <Card>
             <CardContent className="flex items-center justify-center gap-2 p-8 text-xs text-muted-foreground">
-              <Loader2 className="size-4 animate-spin text-brand-accent-text" aria-hidden="true" />
+              <Loader2
+                className="size-4 animate-spin text-brand-accent-text"
+                aria-hidden="true"
+              />
               <span>Loading study materials...</span>
             </CardContent>
           </Card>
@@ -392,12 +465,17 @@ export function DashboardHomePage() {
         )}
       </section>
 
-      {/* 6. Trending Resources */}
       {trendingMaterials.length > 0 ? (
-        <section aria-labelledby="trending-resources-heading" className="space-y-4">
+        <section
+          aria-labelledby="trending-resources-heading"
+          className="space-y-4"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <TrendingUp className="size-4 text-brand-accent-text" aria-hidden="true" />
+              <TrendingUp
+                className="size-4 text-brand-accent-text"
+                aria-hidden="true"
+              />
               <h2
                 id="trending-resources-heading"
                 className="font-heading text-xl font-bold tracking-tight text-foreground"
@@ -422,7 +500,6 @@ export function DashboardHomePage() {
         </section>
       ) : null}
 
-      {/* 7. Community Material Requests & 8. Recent Community Activity */}
       <section
         aria-label="Community requests and activity"
         className="grid gap-4 lg:grid-cols-12"
@@ -431,7 +508,10 @@ export function DashboardHomePage() {
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2">
-                <GitPullRequest className="size-4 text-brand-accent-text" aria-hidden="true" />
+                <GitPullRequest
+                  className="size-4 text-brand-accent-text"
+                  aria-hidden="true"
+                />
                 <CardTitle as="h2">Community Material Requests</CardTitle>
               </span>
               <Link
@@ -465,7 +545,9 @@ export function DashboardHomePage() {
                   </div>
 
                   <Button asChild variant="outline" size="sm" className="shrink-0">
-                    <Link to={`/dashboard/upload?requestId=${req.id}`}>Fulfill</Link>
+                    <Link to={`/dashboard/upload?requestId=${req.id}`}>
+                      Fulfill
+                    </Link>
                   </Button>
                 </div>
               ))
@@ -488,7 +570,10 @@ export function DashboardHomePage() {
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2">
-                <Activity className="size-4 text-brand-accent-text" aria-hidden="true" />
+                <Activity
+                  className="size-4 text-brand-accent-text"
+                  aria-hidden="true"
+                />
                 <CardTitle as="h2">Recent Community Activity</CardTitle>
               </span>
             </div>
@@ -500,7 +585,8 @@ export function DashboardHomePage() {
                 {recentActivity.map((entry) => (
                   <li key={entry.id} className="py-3 first:pt-0 last:pb-0">
                     <p className="text-xs leading-relaxed text-foreground">
-                      <span className="font-semibold">{entry.actor}</span> {entry.action}{' '}
+                      <span className="font-semibold">{entry.actor}</span>{' '}
+                      {entry.action}{' '}
                       <span className="font-medium text-brand-accent-text">
                         {entry.target}
                       </span>

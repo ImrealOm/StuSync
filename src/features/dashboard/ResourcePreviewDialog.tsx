@@ -4,8 +4,10 @@ import {
   Download,
   FileText,
   Flag,
+  Lock,
   ThumbsUp,
   User,
+  Users,
   X,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -92,6 +94,17 @@ export function ResourcePreviewDialog() {
                   {previewMaterial.fileExtensionLabel} · {previewMaterial.fileSizeLabel}
                 </Badge>
                 <Badge variant="secondary">{previewMaterial.categoryLabel}</Badge>
+                {previewMaterial.visibility === 'community' ? (
+                  <Badge variant="outline" className="gap-1">
+                    <Users className="size-3" aria-hidden="true" />
+                    Community
+                  </Badge>
+                ) : previewMaterial.visibility === 'private' ? (
+                  <Badge variant="outline" className="gap-1">
+                    <Lock className="size-3" aria-hidden="true" />
+                    Private
+                  </Badge>
+                ) : null}
                 {previewMaterial.academicYear ? (
                   <Badge variant="outline">{previewMaterial.academicYear}</Badge>
                 ) : null}
@@ -108,6 +121,17 @@ export function ResourcePreviewDialog() {
                 </span>
                 {' · '}
                 {previewMaterial.subjectName}
+                {previewMaterial.courseShortCode || previewMaterial.branchShortCode
+                  ? ` · ${[
+                      previewMaterial.courseShortCode,
+                      previewMaterial.branchShortCode,
+                      previewMaterial.semesterNumber
+                        ? `Sem ${previewMaterial.semesterNumber}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}`
+                  : ''}
                 {previewMaterial.unitNumber !== null
                   ? ` · Unit ${previewMaterial.unitNumber}: ${previewMaterial.unitTitle}`
                   : ''}
@@ -141,7 +165,9 @@ export function ResourcePreviewDialog() {
             ) : (
               <div className="rounded-xl border border-border bg-background p-5 text-xs text-muted-foreground">
                 Inline browser preview is supported for PDF and image files. Download{' '}
-                <span className="font-mono text-foreground">{previewMaterial.fileName}</span>{' '}
+                <span className="font-mono text-foreground">
+                  {previewMaterial.fileName}
+                </span>{' '}
                 to open it locally.
               </div>
             )}
@@ -154,6 +180,19 @@ export function ResourcePreviewDialog() {
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {previewMaterial.description}
                 </p>
+              </div>
+            ) : null}
+
+            {previewMaterial.communities.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Shared in:
+                </span>
+                {previewMaterial.communities.map((community) => (
+                  <Badge key={community.id} variant="outline">
+                    {community.name}
+                  </Badge>
+                ))}
               </div>
             ) : null}
 
@@ -174,7 +213,10 @@ export function ResourcePreviewDialog() {
 
             {showReportForm ? (
               <div className="space-y-2 rounded-xl border border-border bg-background p-4">
-                <label htmlFor="report-reason-input" className="text-xs font-medium text-foreground">
+                <label
+                  htmlFor="report-reason-input"
+                  className="text-xs font-medium text-foreground"
+                >
                   Report broken link, wrong unit, or spam
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -211,7 +253,9 @@ export function ResourcePreviewDialog() {
                 )}
               >
                 <ThumbsUp className="size-4" aria-hidden="true" />
-                <span>{isVoted ? 'Upvoted' : 'Upvote'} ({previewMaterial.upvoteCount})</span>
+                <span>
+                  {isVoted ? 'Upvoted' : 'Upvote'} ({previewMaterial.upvoteCount})
+                </span>
               </Button>
 
               <Button

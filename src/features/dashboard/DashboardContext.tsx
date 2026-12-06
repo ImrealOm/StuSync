@@ -11,29 +11,43 @@ import {
   type DashboardContextValue,
 } from '@/features/dashboard/dashboard-store'
 import {
-  ensureUnit,
+  fetchAcademicEntityRequests,
+  reviewAcademicEntityRequest,
+  submitAcademicEntityRequest,
   useAcademicHierarchy,
-  type EnsureUnitInput,
+  type ReviewAcademicEntityRequestInput,
+  type SubmitAcademicEntityRequestInput,
 } from '@/features/hierarchy'
 import {
+  acceptRequestResponse,
   createMaterialRequest,
+  createRequestResponse,
   deleteMaterialRequest,
   deleteStudyMaterial,
   fetchMaterialRequests,
+  fetchNotifications,
   fetchStudyMaterials,
   fetchUserMaterialInteractions,
   incrementMaterialDownload,
+  markAllNotificationsRead,
+  markNotificationRead,
   reportStudyMaterial,
+  shareResourceToCommunity,
+  toggleCommunityMembership,
   toggleMaterialBookmark,
   toggleMaterialVote,
+  unshareResourceFromCommunity,
+  updateResourceVisibility,
   uploadStudyMaterial,
   type CreateMaterialRequestInput,
   type MaterialRequestItem,
+  type NotificationItem,
   type StudyMaterialItem,
   type UploadStudyMaterialInput,
 } from '@/features/materials'
 import { formatSupabaseError } from '@/lib/supabase'
-import type { Unit } from '@/types/academic'
+import type { AcademicEntityRequest, Community } from '@/types/academic'
+import type { ResourceVisibilityDb } from '@/types/database'
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
   const { user, profile } = useAuth()
@@ -46,8 +60,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   const [materials, setMaterials] = useState<StudyMaterialItem[]>([])
   const [requests, setRequests] = useState<MaterialRequestItem[]>([])
+  const [notifications, setNotifications] = useState<NotificationItem[]>([])
+  const [entityRequests, setEntityRequests] = useState<AcademicEntityRequest[]>([])
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([])
   const [votedIds, setVotedIds] = useState<string[]>([])
+  const [joinedCommunityIds, setJoinedCommunityIds] = useState<string[]>([])
   const [dataLoading, setDataLoading] = useState(Boolean(user))
   const [dataError, setDataError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -58,8 +75,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     if (!user) {
       setMaterials([])
       setRequests([])
+      setNotifications([])
+      setEntityRequests([])
       setBookmarkedIds([])
       setVotedIds([])
+      setJoinedCommunityIds([])
       setDataLoading(false)
       return
     }
@@ -67,43 +87,77 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setDataLoading(true)
     setDataError(null)
     try {
-      const [loadedMaterials, loadedRequests, interactions] = await Promise.all([
+      const [
+        loadedMaterials,
+        loadedRequests,
+        interactions,
+        loadedNotifications,
+        loadedEntityRequests,
+      ] = await Promise.all([
         fetchStudyMaterials(),
         fetchMaterialRequests(),
         fetchUserMaterialInteractions(user.id),
+        fetchNotifications(user.id),
+        fetchAcademicEntityRequests(
+          profile?.role === 'moderator' || profile?.role === 'admin'
+            ? undefined
+            : user.id,
+        ),
       ])
 
       setMaterials(loadedMaterials)
       setRequests(loadedRequests)
       setBookmarkedIds(interactions.bookmarkedIds)
       setVotedIds(interactions.votedIds)
+      setJoinedCommunityIds(interactions.joinedCommunityIds)
+      setNotifications(loadedNotifications)
+      setEntityRequests(loadedEntityRequests)
     } catch (err) {
-      setDataError(formatSupabaseError(err, 'Failed to load workspace data from Supabase.'))
+      setDataError(
+        formatSupabaseError(err, 'Failed to load workspace data from Supabase.'),
+      )
     } finally {
       setDataLoading(false)
     }
-  }, [user])
+  }, [profile, user])
 
   useEffect(() => {
     if (!user) return
     let cancelled = false
 
+    const isModerator = profile?.role === 'moderator' || profile?.role === 'admin'
+
     Promise.all([
       fetchStudyMaterials(),
       fetchMaterialRequests(),
       fetchUserMaterialInteractions(user.id),
+      fetchNotifications(user.id),
+      fetchAcademicEntityRequests(isModerator ? undefined : user.id),
     ])
-      .then(([loadedMaterials, loadedRequests, interactions]) => {
-        if (cancelled) return
-        setMaterials(loadedMaterials)
-        setRequests(loadedRequests)
-        setBookmarkedIds(interactions.bookmarkedIds)
-        setVotedIds(interactions.votedIds)
-        setDataError(null)
-      })
+      .then(
+        ([
+          loadedMaterials,
+          loadedRequests,
+          interactions,
+          loadedNotifications,
+          loadedEntityRequests,
+        ]) => {
+          if (cancelled) return
+          setMaterials(loadedMaterials)
+          setRequests(loadedRequests)
+          setBookmarkedIds(interactions.bookmarkedIds)
+          setVotedIds(interactions.votedIds)
+          setJoinedCommunityIds(interactions.joinedCommunityIds)
+          setNotifications(loadedNotifications)
+          setEntityRequests(loadedEntityRequests)
+          setDataError(null)
+        },
+      )
       .catch((err) => {
         if (cancelled) return
-        setDataError(formatSupabaseError(err, 'Failed to load workspace data from Supabase.'))
+        setDataError(
+          formatSupabaseError(err, 'Failed to load workspace data from Supabase.'),
+        )
       })
       .finally(() => {
         if (!cancelled) {
@@ -114,7 +168,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [user])
+  }, [profile, user])
 
   const reloadWorkspace = useCallback(async () => {
     await Promise.all([reloadHierarchy(), loadWorkspaceData()])
@@ -198,8 +252,41 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     [user, votedIds],
   )
 
+  const toggleCommunityJoin = useCallback(
+    async (community: Community) => {
+      if (!user) return
+      const currentlyMember = joinedCommunityIds.includes(community.id)
+      try {
+        const nextState = await toggleCommunityMembership(
+          community.id,
+          user.id,
+          currentlyMember,
+        )
+        setJoinedCommunityIds((prev) =>
+          nextState
+            ? prev.includes(community.id)
+              ? prev
+              : [...prev, community.id]
+            : prev.filter((id) => id !== community.id),
+        )
+        setActionNotice(
+          nextState
+            ? `Joined "${community.name}". You can now contribute resources across semesters.`
+            : `Left "${community.name}".`,
+        )
+      } catch (err) {
+        setActionNotice(
+          formatSupabaseError(err, 'Failed to update community membership.'),
+        )
+      }
+    },
+    [joinedCommunityIds, user],
+  )
+
   const downloadMaterial = useCallback(async (material: StudyMaterialItem) => {
-    window.open(material.publicUrl, '_blank', 'noopener,noreferrer')
+    if (material.publicUrl) {
+      window.open(material.publicUrl, '_blank', 'noopener,noreferrer')
+    }
     try {
       await incrementMaterialDownload(material.id)
       setMaterials((prev) =>
@@ -233,31 +320,58 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       setMaterials((prev) => [created, ...prev])
 
       if (input.fulfillRequestId) {
-        setRequests((prev) =>
-          prev.map((req) =>
-            req.id === input.fulfillRequestId
-              ? { ...req, status: 'fulfilled', fulfilledMaterialId: created.id }
-              : req,
-          ),
-        )
+        const refreshedRequests = await fetchMaterialRequests()
+        setRequests(refreshedRequests)
       }
 
-      setActionNotice(`Uploaded "${created.title}" to Supabase Storage and database.`)
+      setActionNotice(
+        `Uploaded "${created.title}" to Supabase Storage and database.`,
+      )
       return created
     },
     [user],
   )
 
-  const removeMaterial = useCallback(
-    async (material: StudyMaterialItem) => {
-      await deleteStudyMaterial(material.id, material.filePath)
-      setMaterials((prev) => prev.filter((m) => m.id !== material.id))
-      setBookmarkedIds((prev) => prev.filter((id) => id !== material.id))
-      setVotedIds((prev) => prev.filter((id) => id !== material.id))
-      setPreviewMaterial((prev) => (prev?.id === material.id ? null : prev))
-      setActionNotice(`Deleted "${material.title}".`)
+  const removeMaterial = useCallback(async (material: StudyMaterialItem) => {
+    await deleteStudyMaterial(material.id, material.filePath)
+    setMaterials((prev) => prev.filter((m) => m.id !== material.id))
+    setBookmarkedIds((prev) => prev.filter((id) => id !== material.id))
+    setVotedIds((prev) => prev.filter((id) => id !== material.id))
+    setPreviewMaterial((prev) => (prev?.id === material.id ? null : prev))
+    setActionNotice(`Deleted "${material.title}".`)
+  }, [])
+
+  const changeResourceVisibility = useCallback(
+    async (resourceId: string, visibility: ResourceVisibilityDb) => {
+      const updated = await updateResourceVisibility(resourceId, visibility)
+      setMaterials((prev) =>
+        prev.map((m) => (m.id === resourceId ? updated : m)),
+      )
+      setPreviewMaterial((prev) =>
+        prev && prev.id === resourceId ? updated : prev,
+      )
+      setActionNotice(`Updated visibility of "${updated.title}" to ${visibility}.`)
     },
     [],
+  )
+
+  const shareResource = useCallback(
+    async (resourceId: string, community: Community) => {
+      if (!user) return
+      await shareResourceToCommunity(resourceId, community.id, user.id)
+      await loadWorkspaceData()
+      setActionNotice(`Shared resource with "${community.name}".`)
+    },
+    [loadWorkspaceData, user],
+  )
+
+  const unshareResource = useCallback(
+    async (resourceId: string, communityId: string) => {
+      await unshareResourceFromCommunity(resourceId, communityId)
+      await loadWorkspaceData()
+      setActionNotice('Removed resource from community feed.')
+    },
+    [loadWorkspaceData],
   )
 
   const submitRequest = useCallback(
@@ -286,13 +400,55 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setActionNotice('Deleted material request.')
   }, [])
 
+  const respondToRequest = useCallback(
+    async (input: {
+      requestId: string
+      resourceId?: string | null
+      message?: string
+    }) => {
+      if (!user) {
+        throw new Error('You must be signed in to respond to a request.')
+      }
+      await createRequestResponse({
+        requestId: input.requestId,
+        responderId: user.id,
+        resourceId: input.resourceId ?? null,
+        message: input.message,
+      })
+      const refreshedRequests = await fetchMaterialRequests()
+      setRequests(refreshedRequests)
+      setActionNotice('Submitted response to material request.')
+    },
+    [user],
+  )
+
+  const acceptResponse = useCallback(async (responseId: string) => {
+    await acceptRequestResponse(responseId)
+    const refreshedRequests = await fetchMaterialRequests()
+    setRequests(refreshedRequests)
+    setActionNotice('Marked response as accepted and fulfilled request.')
+  }, [])
+
+  const markNotificationAsRead = useCallback(async (notificationId: string) => {
+    await markNotificationRead(notificationId)
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n)),
+    )
+  }, [])
+
+  const markAllAsRead = useCallback(async () => {
+    if (!user) return
+    await markAllNotificationsRead(user.id)
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+  }, [user])
+
   const submitReport = useCallback(
-    async (materialId: string, reason: string) => {
+    async (resourceId: string, reason: string) => {
       if (!user) {
         throw new Error('Sign in required to submit a report.')
       }
       await reportStudyMaterial({
-        materialId,
+        resourceId,
         reporterId: user.id,
         reason,
       })
@@ -301,11 +457,39 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     [user],
   )
 
-  const createUnit = useCallback(
-    async (input: EnsureUnitInput): Promise<Unit> => {
-      const unit = await ensureUnit(input)
-      await reloadHierarchy()
-      return unit
+  const proposeAcademicEntity = useCallback(
+    async (
+      input: Omit<SubmitAcademicEntityRequestInput, 'requesterId'>,
+    ): Promise<AcademicEntityRequest> => {
+      if (!user) {
+        throw new Error('You must be signed in to submit an academic proposal.')
+      }
+      const created = await submitAcademicEntityRequest({
+        ...input,
+        requesterId: user.id,
+      })
+      setEntityRequests((prev) => [created, ...prev])
+      setActionNotice(
+        `Submitted ${created.entityType.replace('_', ' ')} request for moderator review.`,
+      )
+      return created
+    },
+    [user],
+  )
+
+  const reviewEntityProposal = useCallback(
+    async (
+      input: ReviewAcademicEntityRequestInput,
+    ): Promise<AcademicEntityRequest> => {
+      const reviewed = await reviewAcademicEntityRequest(input)
+      setEntityRequests((prev) =>
+        prev.map((item) => (item.id === reviewed.id ? reviewed : item)),
+      )
+      if (reviewed.status === 'approved') {
+        await reloadHierarchy()
+      }
+      setActionNotice(`Academic request ${reviewed.status}.`)
+      return reviewed
     },
     [reloadHierarchy],
   )
@@ -316,8 +500,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       catalog,
       materials,
       requests,
+      notifications,
+      entityRequests,
       bookmarkedIds,
       votedIds,
+      joinedCommunityIds,
       loading: hierarchyLoading || dataLoading,
       error: hierarchyError || dataError,
       searchQuery,
@@ -327,42 +514,63 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       closePreview,
       toggleBookmark,
       toggleVote,
+      toggleCommunityJoin,
       downloadMaterial,
       uploadMaterial,
       removeMaterial,
+      changeResourceVisibility,
+      shareResource,
+      unshareResource,
       submitRequest,
       removeRequest,
+      respondToRequest,
+      acceptResponse,
+      markNotificationAsRead,
+      markAllAsRead,
       submitReport,
-      createUnit,
+      proposeAcademicEntity,
+      reviewEntityProposal,
       reloadWorkspace,
       actionNotice,
       dismissNotice,
     }),
     [
+      acceptResponse,
       actionNotice,
       bookmarkedIds,
       catalog,
+      changeResourceVisibility,
       closePreview,
-      createUnit,
       dataError,
       dataLoading,
       dismissNotice,
       downloadMaterial,
+      entityRequests,
       hierarchyError,
       hierarchyLoading,
+      joinedCommunityIds,
+      markAllAsRead,
+      markNotificationAsRead,
       materials,
+      notifications,
       openPreview,
       previewMaterial,
       profile,
+      proposeAcademicEntity,
       reloadWorkspace,
       removeMaterial,
       removeRequest,
       requests,
+      respondToRequest,
+      reviewEntityProposal,
       searchQuery,
+      shareResource,
       submitReport,
       submitRequest,
       toggleBookmark,
+      toggleCommunityJoin,
       toggleVote,
+      unshareResource,
       uploadMaterial,
       votedIds,
     ],

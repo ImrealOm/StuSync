@@ -1,5 +1,12 @@
-import { BookOpen, Check, Loader2, Users } from 'lucide-react'
+import {
+  BookOpen,
+  Check,
+  Loader2,
+  UploadCloud,
+  Users,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Badge,
   Button,
@@ -10,76 +17,81 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui'
-import { useAuth } from '@/features/auth'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
 import { DashboardPageHeader } from '@/features/dashboard/DashboardPageHeader'
-import { updateStudentProfile } from '@/features/profile'
 
 export function DashboardCommunitiesPage() {
-  const { user, setProfileState } = useAuth()
-  const { profile, catalog, materials, loading } = useDashboard()
-  const [updatingId, setUpdatingId] = useState<string | null>(null)
-  const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const {
+    profile,
+    catalog,
+    materials,
+    joinedCommunityIds,
+    toggleCommunityJoin,
+    loading,
+  } = useDashboard()
 
-  const communities = useMemo(() => {
-    return catalog.semesters.map((sem) => {
-      const branch = catalog.branches.find((b) => b.id === sem.branchId)
-      const course = branch
-        ? catalog.degreeCourses.find((c) => c.id === branch.degreeCourseId)
-        : undefined
-      const college = course
-        ? catalog.colleges.find((col) => col.id === course.collegeId)
-        : undefined
-      const subjects = catalog.subjects.filter((s) => s.semesterId === sem.id)
-      const materialCount = materials.filter((m) => m.semesterId === sem.id).length
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
-      const isActive =
-        profile?.collegeId === college?.id &&
-        profile?.degreeCourseId === course?.id &&
-        profile?.branchId === branch?.id &&
-        profile?.currentSemester === sem.semesterNumber
+  const communityCards = useMemo(() => {
+    return catalog.communities.map((com) => {
+      const college = catalog.colleges.find((c) => c.id === com.collegeId)
+      const course = com.courseId
+        ? catalog.courses.find((c) => c.id === com.courseId)
+        : undefined
+      const branch = com.branchId
+        ? catalog.branches.find((b) => b.id === com.branchId)
+        : undefined
+      const semester = com.semesterId
+        ? catalog.semesters.find((s) => s.id === com.semesterId)
+        : undefined
+
+      const matchingSemesters = semester
+        ? [semester]
+        : branch
+          ? catalog.semesters.filter((s) => s.branchId === branch.id)
+          : catalog.semesters
+
+      const semIds = new Set(matchingSemesters.map((s) => s.id))
+      const linkedSubjects = catalog.curriculumSubjects.filter((cs) =>
+        semIds.has(cs.semesterId),
+      )
+      const subjectCount = new Set(linkedSubjects.map((cs) => cs.subjectId)).size
+
+      const materialCount = materials.filter(
+        (m) =>
+          m.communities.some((c) => c.id === com.id) ||
+          (com.semesterId ? m.semesterId === com.semesterId : false),
+      ).length
+
+      const isJoined = joinedCommunityIds.includes(com.id)
+      const matchesProfileBranch =
+        Boolean(profile?.branchId) && com.branchId === profile?.branchId
 
       return {
-        semesterId: sem.id,
-        semesterNumber: sem.semesterNumber,
-        semesterLabel: sem.label,
-        branchId: branch?.id ?? null,
-        branchName: branch?.name ?? 'Branch',
-        branchShortCode: branch?.shortCode ?? '',
-        courseId: course?.id ?? null,
-        courseShortCode: course?.shortCode ?? '',
-        collegeId: college?.id ?? null,
-        collegeName: college?.name ?? 'College',
-        subjectCount: subjects.length,
+        community: com,
+        collegeName: college?.name ?? 'Campus',
+        scopeLabel:
+          [course?.shortCode, branch?.shortCode, semester?.label]
+            .filter(Boolean)
+            .join(' · ') ||
+          college?.shortCode ||
+          'Campus Hub',
+        subjectCount,
         materialCount,
-        isActive,
+        isJoined,
+        matchesProfileBranch,
       }
     })
-  }, [catalog, materials, profile])
+  }, [catalog, joinedCommunityIds, materials, profile])
 
-  const handleSetActiveCommunity = async (com: (typeof communities)[number]) => {
-    if (!user || !profile) return
-    setUpdatingId(com.semesterId)
-    setStatusMessage(null)
+  const handleToggleMembership = async (
+    community: (typeof communityCards)[number]['community'],
+  ) => {
+    setTogglingId(community.id)
     try {
-      const updated = await updateStudentProfile(user.id, {
-        fullName: profile.fullName,
-        collegeId: com.collegeId,
-        degreeCourseId: com.courseId,
-        branchId: com.branchId,
-        currentSemester: com.semesterNumber,
-        graduationYear: profile.graduationYear,
-      })
-      setProfileState(updated)
-      setStatusMessage(
-        `Switched active community to ${com.collegeName} · ${com.branchShortCode} · ${com.semesterLabel}.`,
-      )
-    } catch (err) {
-      setStatusMessage(
-        err instanceof Error ? err.message : 'Unable to update community preference.',
-      )
+      await toggleCommunityJoin(community)
     } finally {
-      setUpdatingId(null)
+      setTogglingId(null)
     }
   }
 
@@ -87,77 +99,100 @@ export function DashboardCommunitiesPage() {
     <div className="space-y-6">
       <DashboardPageHeader
         eyebrow="Campus Communities"
-        title="My Communities"
-        description="Student-run academic spaces derived from your PostgreSQL hierarchy."
+        title="Communities"
+        description="Join any college or branch community — students can contribute notes and resources even outside their current semester."
       />
 
-      {statusMessage ? (
-        <div
-          role="status"
-          className="rounded-xl border border-brand-accent-border bg-brand-accent-subtle px-4 py-3 text-xs text-brand-accent-text"
-        >
-          {statusMessage}
-        </div>
-      ) : null}
-
-      {loading && communities.length === 0 ? (
+      {loading && communityCards.length === 0 ? (
         <Card>
           <CardContent className="flex items-center justify-center gap-2 p-8 text-xs text-muted-foreground">
-            <Loader2 className="size-4 animate-spin text-brand-accent-text" aria-hidden="true" />
+            <Loader2
+              className="size-4 animate-spin text-brand-accent-text"
+              aria-hidden="true"
+            />
             <span>Loading campus communities...</span>
           </CardContent>
         </Card>
-      ) : communities.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-3">
-          {communities.map((com) => (
-            <Card key={com.semesterId} interactive className="flex flex-col justify-between">
-              <CardHeader>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="flex size-9 items-center justify-center rounded-[10px] border border-border bg-background text-brand-accent-text">
-                    <Users className="size-4" aria-hidden="true" />
-                  </span>
-                  <Badge variant={com.isActive ? 'accent' : 'outline'}>
-                    {com.isActive ? 'Active Community' : 'Available'}
-                  </Badge>
-                </div>
-                <CardTitle as="h2">
-                  {com.collegeName} · {com.semesterLabel}
-                </CardTitle>
-                <p className="text-xs font-medium text-muted-foreground">
-                  {com.courseShortCode} · {com.branchName}
-                </p>
-              </CardHeader>
-              <CardContent>
-                <CardDescription className="inline-flex items-center gap-1.5">
-                  <BookOpen className="size-3.5" aria-hidden="true" />
-                  <span>
-                    {com.subjectCount} subjects · {com.materialCount}{' '}
-                    {com.materialCount === 1 ? 'material' : 'materials'}
-                  </span>
-                </CardDescription>
-              </CardContent>
-              <CardFooter>
-                <Button
-                  variant={com.isActive ? 'outline' : 'accent'}
-                  size="sm"
-                  className="w-full"
-                  disabled={com.isActive || updatingId === com.semesterId}
-                  onClick={() => void handleSetActiveCommunity(com)}
-                >
-                  {com.isActive ? (
-                    <>
-                      <Check className="size-4" aria-hidden="true" />
-                      <span>Active Academic Community</span>
-                    </>
-                  ) : updatingId === com.semesterId ? (
-                    <span>Saving...</span>
-                  ) : (
-                    <span>Set as My Community</span>
-                  )}
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
+      ) : communityCards.length > 0 ? (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {communityCards.map((item) => {
+            const { community } = item
+            const busy = togglingId === community.id
+            return (
+              <Card
+                key={community.id}
+                interactive
+                className="flex flex-col justify-between"
+              >
+                <CardHeader>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex size-9 items-center justify-center rounded-[10px] border border-border bg-background text-brand-accent-text">
+                      <Users className="size-4" aria-hidden="true" />
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {community.isDemo ? (
+                        <Badge variant="secondary">Demo</Badge>
+                      ) : null}
+                      {item.matchesProfileBranch ? (
+                        <Badge variant="outline">Your Branch</Badge>
+                      ) : null}
+                      <Badge variant={item.isJoined ? 'accent' : 'outline'}>
+                        {item.isJoined ? 'Joined' : community.visibility.replace('_', ' ')}
+                      </Badge>
+                    </div>
+                  </div>
+                  <CardTitle as="h2">{community.name}</CardTitle>
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {item.collegeName} · {item.scopeLabel}
+                  </p>
+                </CardHeader>
+
+                <CardContent className="space-y-2">
+                  {community.description ? (
+                    <p className="text-xs text-muted-foreground">
+                      {community.description}
+                    </p>
+                  ) : null}
+                  <CardDescription className="inline-flex items-center gap-1.5">
+                    <BookOpen className="size-3.5" aria-hidden="true" />
+                    <span>
+                      {item.subjectCount}{' '}
+                      {item.subjectCount === 1 ? 'subject' : 'subjects'} ·{' '}
+                      {item.materialCount}{' '}
+                      {item.materialCount === 1 ? 'resource' : 'resources'}
+                    </span>
+                  </CardDescription>
+                </CardContent>
+
+                <CardFooter className="flex flex-wrap gap-2 border-t border-border pt-4">
+                  <Button
+                    variant={item.isJoined ? 'outline' : 'accent'}
+                    size="sm"
+                    className="flex-1"
+                    disabled={busy}
+                    onClick={() => void handleToggleMembership(community)}
+                  >
+                    {busy ? (
+                      <span>Updating...</span>
+                    ) : item.isJoined ? (
+                      <>
+                        <Check className="size-4" aria-hidden="true" />
+                        <span>Joined</span>
+                      </>
+                    ) : (
+                      <span>Join Community</span>
+                    )}
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
+                    <Link to={`/dashboard/upload?communityId=${community.id}`}>
+                      <UploadCloud className="size-3.5" aria-hidden="true" />
+                      <span>Contribute</span>
+                    </Link>
+                  </Button>
+                </CardFooter>
+              </Card>
+            )
+          })}
         </div>
       ) : (
         <Card>

@@ -1,5 +1,18 @@
 import type { HierarchyCatalog } from '@/features/hierarchy'
-import type { MaterialRequestItem, StudyMaterialItem } from '@/features/materials'
+import type {
+  MaterialRequestItem,
+  NotificationItem,
+  StudyMaterialItem,
+} from '@/features/materials'
 import type { StudentProfile } from '@/features/profile'
+import type { AcademicEntityRequest, Community } from '@/types/academic'
 
-export type { HierarchyCatalog, MaterialRequestItem, StudentProfile, StudyMaterialItem }
+export type {
+  AcademicEntityRequest,
+  Community,
+  HierarchyCatalog,
+  MaterialRequestItem,
+  NotificationItem,
+  StudentProfile,
+  StudyMaterialItem,
+}

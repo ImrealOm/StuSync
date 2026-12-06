@@ -8,11 +8,14 @@ import { formatSupabaseError } from '@/lib/supabase'
 
 const EMPTY_CATALOG: HierarchyCatalog = {
   colleges: [],
-  degreeCourses: [],
+  courses: [],
   branches: [],
   semesters: [],
   subjects: [],
+  curriculumSubjects: [],
   units: [],
+  resourceCategories: [],
+  communities: [],
 }
 
 export interface UseAcademicHierarchyResult {

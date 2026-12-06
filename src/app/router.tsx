@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom'
 import { AppShell } from '@/components/layout'
 import { RequireAuth } from '@/features/auth'
 import { DashboardLayout } from '@/features/dashboard'
+import { AuthCallbackPage } from '@/pages/AuthCallbackPage'
 import { AuthPage } from '@/pages/AuthPage'
 import { CommunitiesPage } from '@/pages/CommunitiesPage'
 import {
@@ -18,8 +19,11 @@ import {
   DashboardUploadsPage,
 } from '@/pages/dashboard'
 import { ExplorePage } from '@/pages/ExplorePage'
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
 import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { OnboardingPage } from '@/pages/OnboardingPage'
+import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
 import { UploadPage } from '@/pages/UploadPage'
 
 export const router = createBrowserRouter([
@@ -56,8 +60,40 @@ export const router = createBrowserRouter([
         element: <AuthPage mode="signup" />,
       },
       {
+        path: 'signup',
+        element: <AuthPage mode="signup" />,
+      },
+      {
+        path: 'register',
+        element: <AuthPage mode="signup" />,
+      },
+      {
         path: 'auth',
         element: <AuthPage mode="login" />,
+      },
+      {
+        path: 'forgot-password',
+        element: <ForgotPasswordPage />,
+      },
+      {
+        path: 'reset-password',
+        element: <ResetPasswordPage />,
+      },
+      {
+        path: 'auth/callback',
+        element: <AuthCallbackPage />,
+      },
+      {
+        path: 'auth/confirm',
+        element: <AuthCallbackPage />,
+      },
+      {
+        path: 'onboarding',
+        element: (
+          <RequireAuth requireCompletedProfile={false} redirectIfCompleted>
+            <OnboardingPage />
+          </RequireAuth>
+        ),
       },
       {
         path: '*',
@@ -93,7 +129,7 @@ export const router = createBrowserRouter([
         path: 'pyqs',
         element: (
           <DashboardCategoryPage
-            category="pyq"
+            categorySlug="pyqs"
             title="Previous Year Papers"
             description="Student-contributed PYQs and end-semester question banks across subjects."
           />
@@ -103,7 +139,7 @@ export const router = createBrowserRouter([
         path: 'assignments',
         element: (
           <DashboardCategoryPage
-            category="assignment"
+            categorySlug="assignments"
             title="Assignments"
             description="Assignment sheets and worked peer reference solutions."
           />
@@ -113,7 +149,7 @@ export const router = createBrowserRouter([
         path: 'practicals',
         element: (
           <DashboardCategoryPage
-            category="lab_manual"
+            categorySlug="practicals"
             title="Practicals"
             description="Practical lab manuals, observation templates, and viva preparation."
           />

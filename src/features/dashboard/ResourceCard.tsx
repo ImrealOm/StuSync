@@ -4,9 +4,11 @@ import {
   Download,
   Eye,
   FileText,
+  Lock,
   ThumbsUp,
   Trash2,
   User,
+  Users,
 } from 'lucide-react'
 import { useState } from 'react'
 import {
@@ -73,6 +75,17 @@ export function ResourceCard({
               {resource.fileExtensionLabel} · {resource.fileSizeLabel}
             </Badge>
             <Badge variant="secondary">{resource.categoryLabel}</Badge>
+            {resource.visibility === 'community' ? (
+              <Badge variant="outline" className="gap-1 text-[11px]">
+                <Users className="size-3" aria-hidden="true" />
+                Community
+              </Badge>
+            ) : resource.visibility === 'private' ? (
+              <Badge variant="outline" className="gap-1 text-[11px]">
+                <Lock className="size-3" aria-hidden="true" />
+                Private
+              </Badge>
+            ) : null}
           </div>
 
           <div className="flex items-center gap-1">
@@ -145,6 +158,16 @@ export function ResourceCard({
             {resource.unitTitle ?? resource.fileName}
           </p>
         )}
+
+        {resource.communities.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {resource.communities.slice(0, 2).map((community) => (
+              <Badge key={community.id} variant="outline" className="text-[11px]">
+                {community.name}
+              </Badge>
+            ))}
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-3 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">

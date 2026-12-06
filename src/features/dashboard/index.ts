@@ -5,8 +5,11 @@ export { DashboardPageHeader, type DashboardPageHeaderProps } from '@/features/d
 export { ResourceCard, type ResourceCardProps } from '@/features/dashboard/ResourceCard'
 export { ResourcePreviewDialog } from '@/features/dashboard/ResourcePreviewDialog'
 export type {
+  AcademicEntityRequest,
+  Community,
   HierarchyCatalog,
   MaterialRequestItem,
+  NotificationItem,
   StudentProfile,
   StudyMaterialItem,
 } from '@/features/dashboard/types'

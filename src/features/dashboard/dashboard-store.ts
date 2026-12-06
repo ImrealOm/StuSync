@@ -1,21 +1,30 @@
 import { createContext, useContext } from 'react'
-import type { EnsureUnitInput, HierarchyCatalog } from '@/features/hierarchy'
+import type {
+  HierarchyCatalog,
+  ReviewAcademicEntityRequestInput,
+  SubmitAcademicEntityRequestInput,
+} from '@/features/hierarchy'
 import type {
   CreateMaterialRequestInput,
   MaterialRequestItem,
+  NotificationItem,
   StudyMaterialItem,
   UploadStudyMaterialInput,
 } from '@/features/materials'
 import type { StudentProfile } from '@/features/profile'
-import type { Unit } from '@/types/academic'
+import type { AcademicEntityRequest, Community } from '@/types/academic'
+import type { ResourceVisibilityDb } from '@/types/database'
 
 export interface DashboardContextValue {
   profile: StudentProfile | null
   catalog: HierarchyCatalog
   materials: readonly StudyMaterialItem[]
   requests: readonly MaterialRequestItem[]
+  notifications: readonly NotificationItem[]
+  entityRequests: readonly AcademicEntityRequest[]
   bookmarkedIds: readonly string[]
   votedIds: readonly string[]
+  joinedCommunityIds: readonly string[]
   loading: boolean
   error: string | null
   searchQuery: string
@@ -25,17 +34,37 @@ export interface DashboardContextValue {
   closePreview: () => void
   toggleBookmark: (material: StudyMaterialItem) => Promise<void>
   toggleVote: (material: StudyMaterialItem) => Promise<void>
+  toggleCommunityJoin: (community: Community) => Promise<void>
   downloadMaterial: (material: StudyMaterialItem) => Promise<void>
   uploadMaterial: (
     input: Omit<UploadStudyMaterialInput, 'uploaderId'>,
   ) => Promise<StudyMaterialItem>
   removeMaterial: (material: StudyMaterialItem) => Promise<void>
+  changeResourceVisibility: (
+    resourceId: string,
+    visibility: ResourceVisibilityDb,
+  ) => Promise<void>
+  shareResource: (resourceId: string, community: Community) => Promise<void>
+  unshareResource: (resourceId: string, communityId: string) => Promise<void>
   submitRequest: (
     input: Omit<CreateMaterialRequestInput, 'requesterId'>,
   ) => Promise<MaterialRequestItem>
   removeRequest: (requestId: string) => Promise<void>
-  submitReport: (materialId: string, reason: string) => Promise<void>
-  createUnit: (input: EnsureUnitInput) => Promise<Unit>
+  respondToRequest: (input: {
+    requestId: string
+    resourceId?: string | null
+    message?: string
+  }) => Promise<void>
+  acceptResponse: (responseId: string) => Promise<void>
+  markNotificationAsRead: (notificationId: string) => Promise<void>
+  markAllAsRead: () => Promise<void>
+  submitReport: (resourceId: string, reason: string) => Promise<void>
+  proposeAcademicEntity: (
+    input: Omit<SubmitAcademicEntityRequestInput, 'requesterId'>,
+  ) => Promise<AcademicEntityRequest>
+  reviewEntityProposal: (
+    input: ReviewAcademicEntityRequestInput,
+  ) => Promise<AcademicEntityRequest>
   reloadWorkspace: () => Promise<void>
   actionNotice: string | null
   dismissNotice: () => void

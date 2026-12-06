@@ -1,15 +1,11 @@
 import { Loader2, Search } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Badge, Button, Card, CardContent, Input } from '@/components/ui'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
 import { DashboardPageHeader } from '@/features/dashboard/DashboardPageHeader'
 import { ResourceCard } from '@/features/dashboard/ResourceCard'
-import {
-  MATERIAL_CATEGORY_OPTIONS,
-  type MaterialFileExtensionLabel,
-} from '@/features/materials'
-import type { MaterialCategoryDb } from '@/types/database'
+import type { MaterialFileExtensionLabel } from '@/features/materials'
 import { cn } from '@/lib/utils'
 
 const FILE_TYPES: readonly ('ALL' | MaterialFileExtensionLabel)[] = [
@@ -21,35 +17,30 @@ const FILE_TYPES: readonly ('ALL' | MaterialFileExtensionLabel)[] = [
   'JPG',
 ]
 
-function parseCategoryParam(value: string | null): 'ALL' | MaterialCategoryDb {
-  if (
-    value === 'notes' ||
-    value === 'pyq' ||
-    value === 'assignment' ||
-    value === 'lab_manual' ||
-    value === 'reference'
-  ) {
-    return value
-  }
-  return 'ALL'
-}
-
 export function DashboardExplorePage() {
-  const { catalog, materials, loading, searchQuery, setSearchQuery } = useDashboard()
+  const { catalog, materials, loading, searchQuery, setSearchQuery } =
+    useDashboard()
   const [searchParams, setSearchParams] = useSearchParams()
   const [selectedSubject, setSelectedSubject] = useState<string>('ALL')
   const [selectedFileType, setSelectedFileType] = useState<
     'ALL' | MaterialFileExtensionLabel
   >('ALL')
 
-  const selectedCategory = parseCategoryParam(searchParams.get('category'))
+  const rawCategory = searchParams.get('category') ?? 'ALL'
+  const selectedCategory = useMemo(() => {
+    if (rawCategory === 'ALL') return 'ALL'
+    if (catalog.resourceCategories.length === 0) return rawCategory
+    return catalog.resourceCategories.some((c) => c.slug === rawCategory)
+      ? rawCategory
+      : 'ALL'
+  }, [catalog.resourceCategories, rawCategory])
 
-  const handleCategoryChange = (category: 'ALL' | MaterialCategoryDb) => {
+  const handleCategoryChange = (slug: string) => {
     const next = new URLSearchParams(searchParams)
-    if (category === 'ALL') {
+    if (slug === 'ALL') {
       next.delete('category')
     } else {
-      next.set('category', category)
+      next.set('category', slug)
     }
     setSearchParams(next, { replace: true })
   }
@@ -57,7 +48,7 @@ export function DashboardExplorePage() {
   const normalizedQuery = searchQuery.trim().toLowerCase()
   const filtered = materials.filter((item) => {
     const matchesCategory =
-      selectedCategory === 'ALL' || item.category === selectedCategory
+      selectedCategory === 'ALL' || item.categorySlug === selectedCategory
     const matchesSubject =
       selectedSubject === 'ALL' || item.subjectId === selectedSubject
     const matchesFileType =
@@ -117,7 +108,9 @@ export function DashboardExplorePage() {
                 onChange={(event) => setSelectedSubject(event.target.value)}
                 className="min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
               >
-                <option value="ALL">All Subjects ({catalog.subjects.length})</option>
+                <option value="ALL">
+                  All Subjects ({catalog.subjects.length})
+                </option>
                 {catalog.subjects.map((sub) => (
                   <option key={sub.id} value={sub.id}>
                     {sub.code} · {sub.name}
@@ -168,14 +161,14 @@ export function DashboardExplorePage() {
               >
                 All
               </button>
-              {MATERIAL_CATEGORY_OPTIONS.map((opt) => {
-                const active = selectedCategory === opt.value
+              {catalog.resourceCategories.map((cat) => {
+                const active = selectedCategory === cat.slug
                 return (
                   <button
-                    key={opt.value}
+                    key={cat.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => handleCategoryChange(opt.value)}
+                    onClick={() => handleCategoryChange(cat.slug)}
                     className={cn(
                       'rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
                       active
@@ -183,7 +176,7 @@ export function DashboardExplorePage() {
                         : 'border-border bg-background text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    {opt.label}
+                    {cat.name}
                   </button>
                 )
               })}
@@ -198,7 +191,10 @@ export function DashboardExplorePage() {
       {loading ? (
         <Card>
           <CardContent className="flex items-center justify-center gap-2 p-8 text-xs text-muted-foreground">
-            <Loader2 className="size-4 animate-spin text-brand-accent-text" aria-hidden="true" />
+            <Loader2
+              className="size-4 animate-spin text-brand-accent-text"
+              aria-hidden="true"
+            />
             <span>Loading study materials from Supabase...</span>
           </CardContent>
         </Card>

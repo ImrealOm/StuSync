@@ -1,5 +1,5 @@
-import { AlertCircle } from 'lucide-react'
-import { useId, type InputHTMLAttributes } from 'react'
+import { AlertCircle, Eye, EyeOff } from 'lucide-react'
+import { useId, useState, type InputHTMLAttributes } from 'react'
 import { cn } from '@/lib/utils'
 
 export type InputProps = InputHTMLAttributes<HTMLInputElement>
@@ -10,7 +10,7 @@ export function Input({ className, type = 'text', ...props }: InputProps) {
       type={type}
       className={cn(
         'flex min-h-11 w-full rounded-xl border border-input bg-background px-3.5 py-2 text-base text-foreground placeholder:text-muted-foreground transition-colors sm:text-sm',
-        'hover:border-foreground/45 focus-visible:border-ring aria-invalid:border-destructive',
+        'hover:border-foreground/45 focus-visible:border-ring aria-[invalid=true]:border-destructive',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
@@ -24,11 +24,12 @@ export interface InputFieldProps extends InputProps {
   hint?: string
   error?: string
   containerClassName?: string
+  showPasswordToggle?: boolean
 }
 
 /**
  * Labeled input group connecting `<label htmlFor>` and `aria-describedby`
- * for accessible hints and error descriptions.
+ * with accessible hint placement above the input and optional password reveal toggle.
  */
 export function InputField({
   id,
@@ -38,6 +39,8 @@ export function InputField({
   required,
   containerClassName,
   className,
+  type = 'text',
+  showPasswordToggle = false,
   ...props
 }: InputFieldProps) {
   const generatedId = useId()
@@ -45,6 +48,10 @@ export function InputField({
   const hintId = hint ? `${inputId}-hint` : undefined
   const errorId = error ? `${inputId}-error` : undefined
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined
+
+  const [revealed, setRevealed] = useState(false)
+  const canTogglePassword = showPasswordToggle && type === 'password'
+  const effectiveType = canTogglePassword && revealed ? 'text' : type
 
   return (
     <div className={cn('flex flex-col gap-1.5', containerClassName)}>
@@ -66,14 +73,33 @@ export function InputField({
         </p>
       ) : null}
 
-      <Input
-        id={inputId}
-        required={required}
-        aria-invalid={error ? 'true' : undefined}
-        aria-describedby={describedBy}
-        className={className}
-        {...props}
-      />
+      <div className="relative">
+        <Input
+          id={inputId}
+          type={effectiveType}
+          required={required}
+          aria-invalid={error ? 'true' : 'false'}
+          aria-describedby={describedBy}
+          className={cn(canTogglePassword && 'pe-11', className)}
+          {...props}
+        />
+
+        {canTogglePassword ? (
+          <button
+            type="button"
+            aria-pressed={revealed}
+            aria-label={revealed ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+            onClick={() => setRevealed((prev) => !prev)}
+            className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring absolute inset-y-0 end-1 my-auto cursor-pointer"
+          >
+            {revealed ? (
+              <EyeOff className="size-4" aria-hidden="true" />
+            ) : (
+              <Eye className="size-4" aria-hidden="true" />
+            )}
+          </button>
+        ) : null}
+      </div>
 
       {error ? (
         <p

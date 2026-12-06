@@ -14,126 +14,93 @@ export type Database = {
   }
   public: {
     Tables: {
-      branches: {
+      academic_entity_requests: {
         Row: {
           created_at: string
-          degree_course_id: string
+          entity_type: string
           id: string
-          name: string
-          short_code: string
+          parent_id: string | null
+          proposed_data: NonNullable<Json>
+          reason: string | null
+          requester_id: string
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
-          degree_course_id: string
+          entity_type: string
           id?: string
-          name: string
-          short_code: string
+          parent_id?: string | null
+          proposed_data: NonNullable<Json>
+          reason?: string | null
+          requester_id: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
         }
         Update: {
           created_at?: string
-          degree_course_id?: string
+          entity_type?: string
           id?: string
-          name?: string
-          short_code?: string
+          parent_id?: string | null
+          proposed_data?: NonNullable<Json>
+          reason?: string | null
+          requester_id?: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: 'branches_degree_course_id_fkey'
-            columns: ['degree_course_id']
+            foreignKeyName: 'academic_entity_requests_requester_id_fkey'
+            columns: ['requester_id']
             isOneToOne: false
-            referencedRelation: 'degree_courses'
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'academic_entity_requests_reviewed_by_fkey'
+            columns: ['reviewed_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
             referencedColumns: ['id']
           },
         ]
       }
-      colleges: {
+      bookmarks: {
         Row: {
-          city: string | null
           created_at: string
           id: string
-          name: string
-          short_code: string
-          state: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          city?: string | null
-          created_at?: string
-          id?: string
-          name: string
-          short_code: string
-          state?: string | null
-        }
-        Update: {
-          city?: string | null
-          created_at?: string
-          id?: string
-          name?: string
-          short_code?: string
-          state?: string | null
-        }
-        Relationships: []
-      }
-      degree_courses: {
-        Row: {
-          college_id: string
-          created_at: string
-          duration_semesters: number
-          id: string
-          name: string
-          short_code: string
-        }
-        ComputedFields: never
-        Insert: {
-          college_id: string
-          created_at?: string
-          duration_semesters?: number
-          id?: string
-          name: string
-          short_code: string
-        }
-        Update: {
-          college_id?: string
-          created_at?: string
-          duration_semesters?: number
-          id?: string
-          name?: string
-          short_code?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'degree_courses_college_id_fkey'
-            columns: ['college_id']
-            isOneToOne: false
-            referencedRelation: 'colleges'
-            referencedColumns: ['id']
-          },
-        ]
-      }
-      material_bookmarks: {
-        Row: {
-          created_at: string
-          material_id: string
+          resource_id: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
-          material_id: string
+          id?: string
+          resource_id: string
           user_id: string
         }
         Update: {
           created_at?: string
-          material_id?: string
+          id?: string
+          resource_id?: string
           user_id?: string
         }
         Relationships: [
           {
             foreignKeyName: 'material_bookmarks_material_id_fkey'
-            columns: ['material_id']
+            columns: ['resource_id']
             isOneToOne: false
-            referencedRelation: 'study_materials'
+            referencedRelation: 'resources'
             referencedColumns: ['id']
           },
           {
@@ -145,93 +112,431 @@ export type Database = {
           },
         ]
       }
-      material_reports: {
+      branches: {
         Row: {
+          course_id: string
           created_at: string
+          description: string | null
           id: string
-          material_id: string
-          reason: string
-          reporter_id: string
-          status: Database['public']['Enums']['report_status']
+          is_demo: boolean
+          name: string
+          short_code: string
+          updated_at: string
         }
         ComputedFields: never
         Insert: {
+          course_id: string
           created_at?: string
+          description?: string | null
           id?: string
-          material_id: string
-          reason: string
-          reporter_id: string
-          status?: Database['public']['Enums']['report_status']
+          is_demo?: boolean
+          name: string
+          short_code: string
+          updated_at?: string
         }
         Update: {
+          course_id?: string
           created_at?: string
+          description?: string | null
           id?: string
-          material_id?: string
-          reason?: string
-          reporter_id?: string
-          status?: Database['public']['Enums']['report_status']
+          is_demo?: boolean
+          name?: string
+          short_code?: string
+          updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: 'material_reports_material_id_fkey'
-            columns: ['material_id']
+            foreignKeyName: 'branches_course_id_fkey'
+            columns: ['course_id']
             isOneToOne: false
-            referencedRelation: 'study_materials'
+            referencedRelation: 'courses'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      colleges: {
+        Row: {
+          city: string | null
+          created_at: string
+          id: string
+          is_demo: boolean
+          name: string
+          short_code: string
+          slug: string
+          state: string | null
+          updated_at: string
+          website: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string | null
+          created_at?: string
+          id?: string
+          is_demo?: boolean
+          name: string
+          short_code: string
+          slug: string
+          state?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Update: {
+          city?: string | null
+          created_at?: string
+          id?: string
+          is_demo?: boolean
+          name?: string
+          short_code?: string
+          slug?: string
+          state?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Relationships: []
+      }
+      communities: {
+        Row: {
+          branch_id: string | null
+          college_id: string
+          course_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          is_demo: boolean
+          name: string
+          semester_id: string | null
+          slug: string
+          updated_at: string
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id?: string | null
+          college_id: string
+          course_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_demo?: boolean
+          name: string
+          semester_id?: string | null
+          slug: string
+          updated_at?: string
+          visibility?: string
+        }
+        Update: {
+          branch_id?: string | null
+          college_id?: string
+          course_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_demo?: boolean
+          name?: string
+          semester_id?: string | null
+          slug?: string
+          updated_at?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'communities_branch_id_fkey'
+            columns: ['branch_id']
+            isOneToOne: false
+            referencedRelation: 'branches'
             referencedColumns: ['id']
           },
           {
-            foreignKeyName: 'material_reports_reporter_id_fkey'
-            columns: ['reporter_id']
+            foreignKeyName: 'communities_college_id_fkey'
+            columns: ['college_id']
+            isOneToOne: false
+            referencedRelation: 'colleges'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'communities_course_id_fkey'
+            columns: ['course_id']
+            isOneToOne: false
+            referencedRelation: 'courses'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'communities_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'communities_semester_id_fkey'
+            columns: ['semester_id']
+            isOneToOne: false
+            referencedRelation: 'semesters'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      community_members: {
+        Row: {
+          community_id: string
+          id: string
+          joined_at: string
+          member_role: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          community_id: string
+          id?: string
+          joined_at?: string
+          member_role?: string
+          user_id: string
+        }
+        Update: {
+          community_id?: string
+          id?: string
+          joined_at?: string
+          member_role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'community_members_community_id_fkey'
+            columns: ['community_id']
+            isOneToOne: false
+            referencedRelation: 'communities'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'community_members_user_id_fkey'
+            columns: ['user_id']
             isOneToOne: false
             referencedRelation: 'profiles'
             referencedColumns: ['id']
           },
         ]
       }
-      material_requests: {
+      community_resources: {
         Row: {
-          category: Database['public']['Enums']['material_category']
+          community_id: string
           created_at: string
-          details: string | null
-          fulfilled_material_id: string | null
           id: string
-          requester_id: string
-          status: Database['public']['Enums']['request_status']
-          subject_id: string
-          title: string
-          unit_id: string | null
+          resource_id: string
+          shared_by: string
         }
         ComputedFields: never
         Insert: {
-          category: Database['public']['Enums']['material_category']
+          community_id: string
           created_at?: string
-          details?: string | null
-          fulfilled_material_id?: string | null
           id?: string
-          requester_id: string
-          status?: Database['public']['Enums']['request_status']
-          subject_id: string
-          title: string
-          unit_id?: string | null
+          resource_id: string
+          shared_by: string
         }
         Update: {
-          category?: Database['public']['Enums']['material_category']
+          community_id?: string
           created_at?: string
-          details?: string | null
-          fulfilled_material_id?: string | null
           id?: string
-          requester_id?: string
-          status?: Database['public']['Enums']['request_status']
-          subject_id?: string
-          title?: string
-          unit_id?: string | null
+          resource_id?: string
+          shared_by?: string
         }
         Relationships: [
           {
-            foreignKeyName: 'material_requests_fulfilled_material_id_fkey'
-            columns: ['fulfilled_material_id']
+            foreignKeyName: 'community_resources_community_id_fkey'
+            columns: ['community_id']
             isOneToOne: false
-            referencedRelation: 'study_materials'
+            referencedRelation: 'communities'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'community_resources_resource_id_fkey'
+            columns: ['resource_id']
+            isOneToOne: false
+            referencedRelation: 'resources'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'community_resources_shared_by_fkey'
+            columns: ['shared_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      courses: {
+        Row: {
+          college_id: string
+          created_at: string
+          degree_level: string
+          duration_semesters: number
+          id: string
+          is_demo: boolean
+          name: string
+          short_code: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          college_id: string
+          created_at?: string
+          degree_level?: string
+          duration_semesters?: number
+          id?: string
+          is_demo?: boolean
+          name: string
+          short_code: string
+          updated_at?: string
+        }
+        Update: {
+          college_id?: string
+          created_at?: string
+          degree_level?: string
+          duration_semesters?: number
+          id?: string
+          is_demo?: boolean
+          name?: string
+          short_code?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'courses_college_id_fkey'
+            columns: ['college_id']
+            isOneToOne: false
+            referencedRelation: 'colleges'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      curriculum_subjects: {
+        Row: {
+          created_at: string
+          credits: number | null
+          display_order: number
+          id: string
+          is_demo: boolean
+          is_elective: boolean
+          semester_id: string
+          subject_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          credits?: number | null
+          display_order?: number
+          id?: string
+          is_demo?: boolean
+          is_elective?: boolean
+          semester_id: string
+          subject_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          credits?: number | null
+          display_order?: number
+          id?: string
+          is_demo?: boolean
+          is_elective?: boolean
+          semester_id?: string
+          subject_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'curriculum_subjects_semester_id_fkey'
+            columns: ['semester_id']
+            isOneToOne: false
+            referencedRelation: 'semesters'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'curriculum_subjects_subject_id_fkey'
+            columns: ['subject_id']
+            isOneToOne: false
+            referencedRelation: 'subjects'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      material_requests: {
+        Row: {
+          category_id: string
+          community_id: string | null
+          created_at: string
+          curriculum_subject_id: string | null
+          details: string | null
+          fulfilled_resource_id: string | null
+          id: string
+          requester_id: string
+          status: Database['public']['Enums']['request_status']
+          subject_id: string | null
+          title: string
+          unit_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          community_id?: string | null
+          created_at?: string
+          curriculum_subject_id?: string | null
+          details?: string | null
+          fulfilled_resource_id?: string | null
+          id?: string
+          requester_id: string
+          status?: Database['public']['Enums']['request_status']
+          subject_id?: string | null
+          title: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string
+          community_id?: string | null
+          created_at?: string
+          curriculum_subject_id?: string | null
+          details?: string | null
+          fulfilled_resource_id?: string | null
+          id?: string
+          requester_id?: string
+          status?: Database['public']['Enums']['request_status']
+          subject_id?: string | null
+          title?: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'material_requests_category_id_fkey'
+            columns: ['category_id']
+            isOneToOne: false
+            referencedRelation: 'resource_categories'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'material_requests_community_id_fkey'
+            columns: ['community_id']
+            isOneToOne: false
+            referencedRelation: 'communities'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'material_requests_curriculum_subject_id_fkey'
+            columns: ['curriculum_subject_id']
+            isOneToOne: false
+            referencedRelation: 'curriculum_subjects'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'material_requests_fulfilled_material_id_fkey'
+            columns: ['fulfilled_resource_id']
+            isOneToOne: false
+            referencedRelation: 'resources'
             referencedColumns: ['id']
           },
           {
@@ -257,33 +562,51 @@ export type Database = {
           },
         ]
       }
-      material_votes: {
+      notifications: {
         Row: {
+          actor_id: string | null
+          body: string | null
           created_at: string
-          material_id: string
+          id: string
+          is_read: boolean
+          link_path: string | null
+          title: string
+          type: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          actor_id?: string | null
+          body?: string | null
           created_at?: string
-          material_id: string
+          id?: string
+          is_read?: boolean
+          link_path?: string | null
+          title: string
+          type: string
           user_id: string
         }
         Update: {
+          actor_id?: string | null
+          body?: string | null
           created_at?: string
-          material_id?: string
+          id?: string
+          is_read?: boolean
+          link_path?: string | null
+          title?: string
+          type?: string
           user_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: 'material_votes_material_id_fkey'
-            columns: ['material_id']
+            foreignKeyName: 'notifications_actor_id_fkey'
+            columns: ['actor_id']
             isOneToOne: false
-            referencedRelation: 'study_materials'
+            referencedRelation: 'profiles'
             referencedColumns: ['id']
           },
           {
-            foreignKeyName: 'material_votes_user_id_fkey'
+            foreignKeyName: 'notifications_user_id_fkey'
             columns: ['user_id']
             isOneToOne: false
             referencedRelation: 'profiles'
@@ -294,39 +617,48 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
+          bio: string | null
           branch_id: string | null
           college_id: string | null
+          course_id: string | null
           created_at: string
           current_semester: number | null
-          degree_course_id: string | null
           full_name: string
           graduation_year: number | null
           id: string
+          role: string
+          semester_id: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           avatar_url?: string | null
+          bio?: string | null
           branch_id?: string | null
           college_id?: string | null
+          course_id?: string | null
           created_at?: string
           current_semester?: number | null
-          degree_course_id?: string | null
           full_name: string
           graduation_year?: number | null
           id: string
+          role?: string
+          semester_id?: string | null
           updated_at?: string
         }
         Update: {
           avatar_url?: string | null
+          bio?: string | null
           branch_id?: string | null
           college_id?: string | null
+          course_id?: string | null
           created_at?: string
           current_semester?: number | null
-          degree_course_id?: string | null
           full_name?: string
           graduation_year?: number | null
           id?: string
+          role?: string
+          semester_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -345,10 +677,333 @@ export type Database = {
             referencedColumns: ['id']
           },
           {
-            foreignKeyName: 'profiles_degree_course_id_fkey'
-            columns: ['degree_course_id']
+            foreignKeyName: 'profiles_course_id_fkey'
+            columns: ['course_id']
             isOneToOne: false
-            referencedRelation: 'degree_courses'
+            referencedRelation: 'courses'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'profiles_semester_id_fkey'
+            columns: ['semester_id']
+            isOneToOne: false
+            referencedRelation: 'semesters'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      reports: {
+        Row: {
+          created_at: string
+          details: string | null
+          id: string
+          reason: string
+          reporter_id: string
+          resource_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database['public']['Enums']['report_status']
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason: string
+          reporter_id: string
+          resource_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database['public']['Enums']['report_status']
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason?: string
+          reporter_id?: string
+          resource_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database['public']['Enums']['report_status']
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'material_reports_material_id_fkey'
+            columns: ['resource_id']
+            isOneToOne: false
+            referencedRelation: 'resources'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'material_reports_reporter_id_fkey'
+            columns: ['reporter_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'reports_reviewed_by_fkey'
+            columns: ['reviewed_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      request_responses: {
+        Row: {
+          created_at: string
+          id: string
+          message: string | null
+          request_id: string
+          resource_id: string | null
+          responder_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          message?: string | null
+          request_id: string
+          resource_id?: string | null
+          responder_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string | null
+          request_id?: string
+          resource_id?: string | null
+          responder_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'request_responses_request_id_fkey'
+            columns: ['request_id']
+            isOneToOne: false
+            referencedRelation: 'material_requests'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'request_responses_resource_id_fkey'
+            columns: ['resource_id']
+            isOneToOne: false
+            referencedRelation: 'resources'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'request_responses_responder_id_fkey'
+            columns: ['responder_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      resource_categories: {
+        Row: {
+          created_at: string
+          description: string | null
+          display_order: number
+          id: string
+          name: string
+          slug: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          id?: string
+          name: string
+          slug: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          id?: string
+          name?: string
+          slug?: string
+        }
+        Relationships: []
+      }
+      resource_files: {
+        Row: {
+          created_at: string
+          file_name: string
+          file_path: string
+          file_size_bytes: number
+          id: string
+          is_primary: boolean
+          mime_type: string
+          resource_id: string
+          storage_bucket: string
+          uploader_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_name: string
+          file_path: string
+          file_size_bytes: number
+          id?: string
+          is_primary?: boolean
+          mime_type: string
+          resource_id: string
+          storage_bucket?: string
+          uploader_id: string
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          file_size_bytes?: number
+          id?: string
+          is_primary?: boolean
+          mime_type?: string
+          resource_id?: string
+          storage_bucket?: string
+          uploader_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'resource_files_resource_id_fkey'
+            columns: ['resource_id']
+            isOneToOne: false
+            referencedRelation: 'resources'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'resource_files_uploader_id_fkey'
+            columns: ['uploader_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      resource_upvotes: {
+        Row: {
+          created_at: string
+          id: string
+          resource_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          resource_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          resource_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'material_votes_material_id_fkey'
+            columns: ['resource_id']
+            isOneToOne: false
+            referencedRelation: 'resources'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'material_votes_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      resources: {
+        Row: {
+          academic_year: string | null
+          category_id: string
+          created_at: string
+          curriculum_subject_id: string
+          description: string | null
+          download_count: number
+          id: string
+          title: string
+          unit_id: string | null
+          updated_at: string
+          uploader_id: string
+          upvote_count: number
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year?: string | null
+          category_id: string
+          created_at?: string
+          curriculum_subject_id: string
+          description?: string | null
+          download_count?: number
+          id?: string
+          title: string
+          unit_id?: string | null
+          updated_at?: string
+          uploader_id: string
+          upvote_count?: number
+          visibility?: string
+        }
+        Update: {
+          academic_year?: string | null
+          category_id?: string
+          created_at?: string
+          curriculum_subject_id?: string
+          description?: string | null
+          download_count?: number
+          id?: string
+          title?: string
+          unit_id?: string | null
+          updated_at?: string
+          uploader_id?: string
+          upvote_count?: number
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'resources_category_id_fkey'
+            columns: ['category_id']
+            isOneToOne: false
+            referencedRelation: 'resource_categories'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'resources_curriculum_subject_id_fkey'
+            columns: ['curriculum_subject_id']
+            isOneToOne: false
+            referencedRelation: 'curriculum_subjects'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'resources_unit_id_fkey'
+            columns: ['unit_id']
+            isOneToOne: false
+            referencedRelation: 'units'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'resources_uploader_id_fkey'
+            columns: ['uploader_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
             referencedColumns: ['id']
           },
         ]
@@ -358,23 +1013,29 @@ export type Database = {
           branch_id: string
           created_at: string
           id: string
+          is_demo: boolean
           label: string
           semester_number: number
+          updated_at: string
         }
         ComputedFields: never
         Insert: {
           branch_id: string
           created_at?: string
           id?: string
+          is_demo?: boolean
           label: string
           semester_number: number
+          updated_at?: string
         }
         Update: {
           branch_id?: string
           created_at?: string
           id?: string
+          is_demo?: boolean
           label?: string
           semester_number?: number
+          updated_at?: string
         }
         Relationships: [
           {
@@ -386,134 +1047,71 @@ export type Database = {
           },
         ]
       }
-      study_materials: {
-        Row: {
-          academic_year: string | null
-          category: Database['public']['Enums']['material_category']
-          created_at: string
-          description: string | null
-          download_count: number
-          file_name: string
-          file_path: string
-          file_size_bytes: number
-          id: string
-          mime_type: string
-          title: string
-          unit_id: string
-          uploader_id: string
-          upvote_count: number
-        }
-        ComputedFields: never
-        Insert: {
-          academic_year?: string | null
-          category: Database['public']['Enums']['material_category']
-          created_at?: string
-          description?: string | null
-          download_count?: number
-          file_name: string
-          file_path: string
-          file_size_bytes: number
-          id?: string
-          mime_type: string
-          title: string
-          unit_id: string
-          uploader_id: string
-          upvote_count?: number
-        }
-        Update: {
-          academic_year?: string | null
-          category?: Database['public']['Enums']['material_category']
-          created_at?: string
-          description?: string | null
-          download_count?: number
-          file_name?: string
-          file_path?: string
-          file_size_bytes?: number
-          id?: string
-          mime_type?: string
-          title?: string
-          unit_id?: string
-          uploader_id?: string
-          upvote_count?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'study_materials_unit_id_fkey'
-            columns: ['unit_id']
-            isOneToOne: false
-            referencedRelation: 'units'
-            referencedColumns: ['id']
-          },
-          {
-            foreignKeyName: 'study_materials_uploader_id_fkey'
-            columns: ['uploader_id']
-            isOneToOne: false
-            referencedRelation: 'profiles'
-            referencedColumns: ['id']
-          },
-        ]
-      }
       subjects: {
         Row: {
           code: string
           created_at: string
           credits: number | null
+          description: string | null
           id: string
+          is_demo: boolean
           name: string
-          semester_id: string
+          updated_at: string
         }
         ComputedFields: never
         Insert: {
           code: string
           created_at?: string
           credits?: number | null
+          description?: string | null
           id?: string
+          is_demo?: boolean
           name: string
-          semester_id: string
+          updated_at?: string
         }
         Update: {
           code?: string
           created_at?: string
           credits?: number | null
+          description?: string | null
           id?: string
+          is_demo?: boolean
           name?: string
-          semester_id?: string
+          updated_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: 'subjects_semester_id_fkey'
-            columns: ['semester_id']
-            isOneToOne: false
-            referencedRelation: 'semesters'
-            referencedColumns: ['id']
-          },
-        ]
+        Relationships: []
       }
       units: {
         Row: {
           created_at: string
           description: string | null
           id: string
+          is_demo: boolean
           subject_id: string
           title: string
           unit_number: number
+          updated_at: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
           id?: string
+          is_demo?: boolean
           subject_id: string
           title: string
           unit_number: number
+          updated_at?: string
         }
         Update: {
           created_at?: string
           description?: string | null
           id?: string
+          is_demo?: boolean
           subject_id?: string
           title?: string
           unit_number?: number
+          updated_at?: string
         }
         Relationships: [
           {
@@ -530,35 +1128,36 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      ensure_unit: {
-        Args: {
-          target_description?: string
-          target_subject_id: string
-          target_title: string
-          target_unit_number: number
-        }
+      accept_request_response: {
+        Args: { target_response_id: string }
+        Returns: undefined
+      }
+      increment_resource_download: {
+        Args: { target_resource_id: string }
+        Returns: undefined
+      }
+      review_academic_entity_request: {
+        Args: { decision: string; notes?: string; target_request_id: string }
         Returns: {
           created_at: string
-          description: string | null
+          entity_type: string
           id: string
-          subject_id: string
-          title: string
-          unit_number: number
+          parent_id: string | null
+          proposed_data: NonNullable<Json>
+          reason: string | null
+          requester_id: string
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
         }
         SetofOptions: {
           from: '*'
-          to: 'units'
+          to: 'academic_entity_requests'
           isOneToOne: true
           isSetofReturn: false
         }
-      }
-      fulfill_material_request: {
-        Args: { target_material_id: string; target_request_id: string }
-        Returns: undefined
-      }
-      increment_material_download: {
-        Args: { target_material_id: string }
-        Returns: undefined
       }
     }
     Enums: {
@@ -583,20 +1182,30 @@ type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, 'public'>]
 
 export type PublicSchema = Database['public']
 
-export type MaterialCategoryDb = Database['public']['Enums']['material_category']
 export type RequestStatusDb = Database['public']['Enums']['request_status']
 export type ReportStatusDb = Database['public']['Enums']['report_status']
+export type ProfileRoleDb = 'student' | 'moderator' | 'admin'
+export type ResourceVisibilityDb = 'public' | 'community' | 'private'
+export type CommunityVisibilityDb = 'public' | 'campus' | 'members_only'
+export type AcademicEntityTypeDb =
+  | 'college'
+  | 'course'
+  | 'branch'
+  | 'semester'
+  | 'subject'
+  | 'curriculum_subject'
+  | 'unit'
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -620,11 +1229,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema['Tables']
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -645,11 +1254,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema['Tables']
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -670,11 +1279,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema['Enums']
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums']
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -687,11 +1296,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema['CompositeTypes']
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes']
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }

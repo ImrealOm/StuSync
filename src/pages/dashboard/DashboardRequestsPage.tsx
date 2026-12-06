@@ -1,4 +1,11 @@
-import { AlertTriangle, GitPullRequest, Loader2, Plus, Trash2 } from 'lucide-react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  GitPullRequest,
+  Loader2,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -14,28 +21,48 @@ import {
 import { useAuth } from '@/features/auth'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
 import { DashboardPageHeader } from '@/features/dashboard/DashboardPageHeader'
-import { MATERIAL_CATEGORY_OPTIONS } from '@/features/materials'
 import { formatSupabaseError } from '@/lib/supabase'
-import type { MaterialCategoryDb } from '@/types/database'
 
 export function DashboardRequestsPage() {
   const { user } = useAuth()
-  const { catalog, requests, loading, submitRequest, removeRequest } = useDashboard()
+  const {
+    catalog,
+    requests,
+    loading,
+    submitRequest,
+    removeRequest,
+    acceptResponse,
+  } = useDashboard()
 
   const [title, setTitle] = useState('')
   const [selectedSubjectId, setSelectedSubjectId] = useState('')
   const [selectedUnitId, setSelectedUnitId] = useState('')
-  const [category, setCategory] = useState<MaterialCategoryDb>('notes')
+  const [selectedCategoryId, setSelectedCategoryId] = useState('')
+  const [selectedCommunityId, setSelectedCommunityId] = useState('')
   const [details, setDetails] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [acceptingId, setAcceptingId] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
   const activeSubjectId = useMemo(() => {
-    if (selectedSubjectId && catalog.subjects.some((s) => s.id === selectedSubjectId)) {
+    if (
+      selectedSubjectId &&
+      catalog.subjects.some((s) => s.id === selectedSubjectId)
+    ) {
       return selectedSubjectId
     }
     return catalog.subjects[0]?.id ?? ''
   }, [catalog.subjects, selectedSubjectId])
+
+  const activeCategoryId = useMemo(() => {
+    if (
+      selectedCategoryId &&
+      catalog.resourceCategories.some((c) => c.id === selectedCategoryId)
+    ) {
+      return selectedCategoryId
+    }
+    return catalog.resourceCategories[0]?.id ?? ''
+  }, [catalog.resourceCategories, selectedCategoryId])
 
   const availableUnits = useMemo(
     () => catalog.units.filter((u) => u.subjectId === activeSubjectId),
@@ -49,8 +76,14 @@ export function DashboardRequestsPage() {
       setFormError('Please select a subject.')
       return
     }
+    if (!activeCategoryId) {
+      setFormError('Please select a resource category.')
+      return
+    }
     if (title.trim().length < 3) {
-      setFormError('Please enter a descriptive request title (at least 3 characters).')
+      setFormError(
+        'Please enter a descriptive request title (at least 3 characters).',
+      )
       return
     }
 
@@ -59,8 +92,9 @@ export function DashboardRequestsPage() {
       await submitRequest({
         subjectId: activeSubjectId,
         unitId: selectedUnitId || null,
+        communityId: selectedCommunityId || null,
+        categoryId: activeCategoryId,
         title,
-        category,
         details,
       })
       setTitle('')
@@ -73,12 +107,23 @@ export function DashboardRequestsPage() {
     }
   }
 
+  const handleAcceptResponse = async (responseId: string) => {
+    setAcceptingId(responseId)
+    try {
+      await acceptResponse(responseId)
+    } catch (err) {
+      setFormError(formatSupabaseError(err, 'Failed to accept response.'))
+    } finally {
+      setAcceptingId(null)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <DashboardPageHeader
         eyebrow="Peer Requests"
         title="Material Requests"
-        description="Ask classmates and seniors for missing unit notes, PYQs, or lab viva guides."
+        description="Ask classmates and seniors across semesters for missing notes, PYQs, formula sheets, or viva guides."
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -119,7 +164,10 @@ export function DashboardRequestsPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="req-subject" className="text-sm font-medium text-foreground">
+                  <label
+                    htmlFor="req-subject"
+                    className="text-sm font-medium text-foreground"
+                  >
                     Subject
                   </label>
                   <select
@@ -140,43 +188,75 @@ export function DashboardRequestsPage() {
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="req-category" className="text-sm font-medium text-foreground">
+                  <label
+                    htmlFor="req-category"
+                    className="text-sm font-medium text-foreground"
+                  >
                     Category
                   </label>
                   <select
                     id="req-category"
-                    value={category}
+                    value={activeCategoryId}
                     onChange={(event) =>
-                      setCategory(event.target.value as MaterialCategoryDb)
+                      setSelectedCategoryId(event.target.value)
                     }
                     className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                   >
-                    {MATERIAL_CATEGORY_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
+                    {catalog.resourceCategories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
                       </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="req-unit" className="text-sm font-medium text-foreground">
-                  Specific unit (optional)
-                </label>
-                <select
-                  id="req-unit"
-                  value={selectedUnitId}
-                  onChange={(event) => setSelectedUnitId(event.target.value)}
-                  className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
-                >
-                  <option value="">Any unit / full subject</option>
-                  {availableUnits.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      Unit {u.unitNumber} · {u.title}
-                    </option>
-                  ))}
-                </select>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="req-unit"
+                    className="text-sm font-medium text-foreground"
+                  >
+                    Specific unit (optional)
+                  </label>
+                  <select
+                    id="req-unit"
+                    value={selectedUnitId}
+                    onChange={(event) => setSelectedUnitId(event.target.value)}
+                    className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  >
+                    <option value="">Any unit / full subject</option>
+                    {availableUnits.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        Unit {u.unitNumber} · {u.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="req-community"
+                    className="text-sm font-medium text-foreground"
+                  >
+                    Target community (optional)
+                  </label>
+                  <select
+                    id="req-community"
+                    value={selectedCommunityId}
+                    onChange={(event) =>
+                      setSelectedCommunityId(event.target.value)
+                    }
+                    className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  >
+                    <option value="">All campus</option>
+                    {catalog.communities.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <InputField
@@ -191,7 +271,7 @@ export function DashboardRequestsPage() {
                 type="submit"
                 variant="accent"
                 className="w-full"
-                disabled={submitting || !activeSubjectId}
+                disabled={submitting || !activeSubjectId || !activeCategoryId}
               >
                 {submitting ? (
                   <>
@@ -213,7 +293,10 @@ export function DashboardRequestsPage() {
           {loading ? (
             <Card>
               <CardContent className="flex items-center justify-center gap-2 p-8 text-xs text-muted-foreground">
-                <Loader2 className="size-4 animate-spin text-brand-accent-text" aria-hidden="true" />
+                <Loader2
+                  className="size-4 animate-spin text-brand-accent-text"
+                  aria-hidden="true"
+                />
                 <span>Loading requests...</span>
               </CardContent>
             </Card>
@@ -222,50 +305,125 @@ export function DashboardRequestsPage() {
               const isOwner = req.requesterId === user?.id
               return (
                 <Card key={req.id}>
-                  <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="accent" className="font-mono">
-                          {req.subjectCode}
-                        </Badge>
-                        <Badge variant="secondary">{req.categoryLabel}</Badge>
-                        <Badge variant={req.status === 'fulfilled' ? 'accent' : 'outline'}>
-                          {req.status}
-                        </Badge>
-                      </div>
-                      <h2 className="font-heading text-base font-semibold text-foreground">
-                        {req.title}
-                      </h2>
-                      {req.details ? (
-                        <p className="text-xs leading-relaxed text-muted-foreground">
-                          {req.details}
+                  <CardContent className="space-y-4 p-5">
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="accent" className="font-mono">
+                            {req.subjectCode}
+                          </Badge>
+                          <Badge variant="secondary">{req.categoryLabel}</Badge>
+                          <Badge
+                            variant={
+                              req.status === 'fulfilled' ? 'accent' : 'outline'
+                            }
+                          >
+                            {req.status}
+                          </Badge>
+                          {req.communityName ? (
+                            <Badge variant="outline">{req.communityName}</Badge>
+                          ) : null}
+                        </div>
+                        <h2 className="font-heading text-base font-semibold text-foreground">
+                          {req.title}
+                        </h2>
+                        {req.details ? (
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {req.details}
+                          </p>
+                        ) : null}
+                        <p className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <GitPullRequest
+                            className="size-3.5"
+                            aria-hidden="true"
+                          />
+                          {req.requesterName} · {req.postedDateLabel}
+                          {req.unitNumber !== null
+                            ? ` · Unit ${req.unitNumber}`
+                            : ''}
                         </p>
-                      ) : null}
-                      <p className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                        <GitPullRequest className="size-3.5" aria-hidden="true" />
-                        {req.requesterName} · {req.postedDateLabel}
-                        {req.unitNumber !== null ? ` · Unit ${req.unitNumber}` : ''}
-                      </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        {req.status === 'open' ? (
+                          <Button asChild variant="outline" size="sm">
+                            <Link to={`/dashboard/upload?requestId=${req.id}`}>
+                              Fulfill
+                            </Link>
+                          </Button>
+                        ) : null}
+                        {isOwner ? (
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            aria-label={`Delete request ${req.title}`}
+                            onClick={() => void removeRequest(req.id)}
+                            className="text-destructive hover:bg-destructive/10"
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
-                      {req.status === 'open' ? (
-                        <Button asChild variant="outline" size="sm">
-                          <Link to={`/dashboard/upload?requestId=${req.id}`}>Fulfill</Link>
-                        </Button>
-                      ) : null}
-                      {isOwner ? (
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          aria-label={`Delete request ${req.title}`}
-                          onClick={() => void removeRequest(req.id)}
-                          className="text-destructive hover:bg-destructive/10"
-                        >
-                          <Trash2 className="size-3.5" aria-hidden="true" />
-                        </Button>
-                      ) : null}
-                    </div>
+                    {req.responses.length > 0 ? (
+                      <div className="space-y-2 border-t border-border pt-3">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Peer Responses ({req.responses.length})
+                        </p>
+                        {req.responses.map((resp) => (
+                          <div
+                            key={resp.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-xs"
+                          >
+                            <div className="space-y-0.5">
+                              <p className="font-medium text-foreground">
+                                {resp.responderName}
+                                {resp.resourceTitle
+                                  ? ` · ${resp.resourceTitle}`
+                                  : ''}
+                              </p>
+                              {resp.message ? (
+                                <p className="text-muted-foreground">
+                                  {resp.message}
+                                </p>
+                              ) : null}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Badge
+                                variant={
+                                  resp.status === 'accepted'
+                                    ? 'accent'
+                                    : 'outline'
+                                }
+                              >
+                                {resp.status}
+                              </Badge>
+                              {isOwner &&
+                              req.status === 'open' &&
+                              resp.status === 'submitted' ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={acceptingId === resp.id}
+                                  onClick={() => void handleAcceptResponse(resp.id)}
+                                >
+                                  <CheckCircle2
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    {acceptingId === resp.id
+                                      ? 'Accepting...'
+                                      : 'Accept'}
+                                  </span>
+                                </Button>
+                              ) : null}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
                   </CardContent>
                 </Card>
               )
@@ -273,7 +431,8 @@ export function DashboardRequestsPage() {
           ) : (
             <Card>
               <CardContent className="p-8 text-center text-sm text-muted-foreground">
-                No material requests posted yet. Use the form to create the first request.
+                No material requests posted yet. Use the form to create the
+                first request.
               </CardContent>
             </Card>
           )}

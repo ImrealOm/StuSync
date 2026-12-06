@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from 'react'
+import type { HTMLAttributes, Ref } from 'react'
 import { cn } from '@/lib/utils'
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
@@ -26,6 +26,7 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 
 export interface CardTitleProps extends HTMLAttributes<HTMLHeadingElement> {
   as?: 'h2' | 'h3' | 'h4'
+  ref?: Ref<HTMLHeadingElement>
 }
 
 export function CardTitle({ as: Heading = 'h3', className, ...props }: CardTitleProps) {

@@ -1,26 +1,12 @@
 import { env } from '@/config/env'
 import { formatSupabaseError, getSupabaseClient } from '@/lib/supabase'
-import type { MaterialCategoryDb, RequestStatusDb } from '@/types/database'
-
-export type MaterialCategoryLabel =
-  | 'Notes'
-  | 'Previous Year Papers'
-  | 'Assignments'
-  | 'Practicals'
-  | 'Reference'
+import type {
+  CommunityVisibilityDb,
+  RequestStatusDb,
+  ResourceVisibilityDb,
+} from '@/types/database'
 
 export type MaterialFileExtensionLabel = 'PDF' | 'DOCX' | 'PPTX' | 'PNG' | 'JPG' | 'FILE'
-
-export const MATERIAL_CATEGORY_OPTIONS: ReadonlyArray<{
-  value: MaterialCategoryDb
-  label: MaterialCategoryLabel
-}> = [
-  { value: 'notes', label: 'Notes' },
-  { value: 'pyq', label: 'Previous Year Papers' },
-  { value: 'assignment', label: 'Assignments' },
-  { value: 'lab_manual', label: 'Practicals' },
-  { value: 'reference', label: 'Reference' },
-]
 
 export const ALLOWED_MATERIAL_MIME_TYPES: ReadonlySet<string> = new Set([
   'application/pdf',
@@ -39,19 +25,28 @@ const EXTENSION_TO_MIME: Record<string, string> = {
   jpeg: 'image/jpeg',
 }
 
-export function getCategoryLabel(category: MaterialCategoryDb): MaterialCategoryLabel {
-  switch (category) {
-    case 'notes':
-      return 'Notes'
-    case 'pyq':
-      return 'Previous Year Papers'
-    case 'assignment':
-      return 'Assignments'
-    case 'lab_manual':
-      return 'Practicals'
-    case 'reference':
-      return 'Reference'
-  }
+const RESOURCE_VISIBILITIES = new Set<ResourceVisibilityDb>([
+  'public',
+  'community',
+  'private',
+])
+
+const COMMUNITY_VISIBILITIES = new Set<CommunityVisibilityDb>([
+  'public',
+  'campus',
+  'members_only',
+])
+
+function normalizeResourceVisibility(value: string): ResourceVisibilityDb {
+  return RESOURCE_VISIBILITIES.has(value as ResourceVisibilityDb)
+    ? (value as ResourceVisibilityDb)
+    : 'public'
+}
+
+function normalizeCommunityVisibility(value: string): CommunityVisibilityDb {
+  return COMMUNITY_VISIBILITIES.has(value as CommunityVisibilityDb)
+    ? (value as CommunityVisibilityDb)
+    : 'public'
 }
 
 export function getFileExtensionLabel(
@@ -100,26 +95,38 @@ export function formatShortDate(iso: string): string {
   })
 }
 
+export interface SharedCommunityRef {
+  id: string
+  name: string
+  slug: string
+  visibility: CommunityVisibilityDb
+}
+
 export interface StudyMaterialItem {
   id: string
-  unitId: string
+  curriculumSubjectId: string
+  unitId: string | null
+  categoryId: string
+  categorySlug: string
+  categoryLabel: string
   uploaderId: string
   uploaderName: string
   title: string
   description: string | null
-  category: MaterialCategoryDb
-  categoryLabel: MaterialCategoryLabel
+  visibility: ResourceVisibilityDb
+  academicYear: string | null
+  downloadCount: number
+  upvoteCount: number
+  createdAt: string
+  uploadDateLabel: string
+  fileId: string | null
+  storageBucket: string
   filePath: string
   fileName: string
   fileSizeBytes: number
   fileSizeLabel: string
   mimeType: string
   fileExtensionLabel: MaterialFileExtensionLabel
-  academicYear: string | null
-  downloadCount: number
-  upvoteCount: number
-  createdAt: string
-  uploadDateLabel: string
   publicUrl: string
   unitNumber: number | null
   unitTitle: string | null
@@ -132,197 +139,297 @@ export interface StudyMaterialItem {
   branchId: string | null
   branchName: string | null
   branchShortCode: string | null
-  degreeCourseId: string | null
-  degreeCourseShortCode: string | null
+  courseId: string | null
+  courseName: string | null
+  courseShortCode: string | null
   collegeId: string | null
   collegeName: string | null
   collegeShortCode: string | null
+  communities: SharedCommunityRef[]
+}
+
+export interface RequestResponseItem {
+  id: string
+  requestId: string
+  responderId: string
+  responderName: string
+  resourceId: string | null
+  resourceTitle: string | null
+  message: string | null
+  status: 'submitted' | 'accepted' | 'declined'
+  createdAt: string
+  postedDateLabel: string
 }
 
 export interface MaterialRequestItem {
   id: string
-  subjectId: string
+  subjectId: string | null
+  curriculumSubjectId: string | null
   subjectCode: string
   subjectName: string
   unitId: string | null
   unitNumber: number | null
   unitTitle: string | null
+  communityId: string | null
+  communityName: string | null
   requesterId: string
   requesterName: string
   title: string
   details: string | null
-  category: MaterialCategoryDb
-  categoryLabel: MaterialCategoryLabel
+  categoryId: string
+  categorySlug: string
+  categoryLabel: string
   status: RequestStatusDb
-  fulfilledMaterialId: string | null
+  fulfilledResourceId: string | null
   createdAt: string
   postedDateLabel: string
+  responses: RequestResponseItem[]
 }
 
-const MATERIAL_SELECT = `
+export interface NotificationItem {
+  id: string
+  userId: string
+  actorId: string | null
+  type: string
+  title: string
+  body: string | null
+  linkPath: string | null
+  isRead: boolean
+  createdAt: string
+  dateLabel: string
+}
+
+const RESOURCE_SELECT = `
   id,
+  curriculum_subject_id,
   unit_id,
+  category_id,
   uploader_id,
   title,
   description,
-  category,
-  file_path,
-  file_name,
-  file_size_bytes,
-  mime_type,
   academic_year,
+  visibility,
   download_count,
   upvote_count,
   created_at,
-  uploader:profiles!study_materials_uploader_id_fkey ( id, full_name ),
-  unit:units!study_materials_unit_id_fkey (
+  uploader:profiles!resources_uploader_id_fkey ( id, full_name ),
+  category:resource_categories!resources_category_id_fkey ( id, slug, name ),
+  unit:units!resources_unit_id_fkey ( id, unit_number, title ),
+  curriculum_subject:curriculum_subjects!resources_curriculum_subject_id_fkey (
     id,
-    unit_number,
-    title,
-    subject:subjects!units_subject_id_fkey (
+    semester_id,
+    subject:subjects!curriculum_subjects_subject_id_fkey ( id, code, name ),
+    semester:semesters!curriculum_subjects_semester_id_fkey (
       id,
-      code,
-      name,
-      semester:semesters!subjects_semester_id_fkey (
+      semester_number,
+      label,
+      branch:branches!semesters_branch_id_fkey (
         id,
-        semester_number,
-        label,
-        branch:branches!semesters_branch_id_fkey (
+        name,
+        short_code,
+        course:courses!branches_course_id_fkey (
           id,
           name,
           short_code,
-          degree_course:degree_courses!branches_degree_course_id_fkey (
+          college:colleges!courses_college_id_fkey (
             id,
-            short_code,
-            college:colleges!degree_courses_college_id_fkey (
-              id,
-              name,
-              short_code
-            )
+            name,
+            short_code
           )
         )
       )
     )
+  ),
+  resource_files!resource_files_resource_id_fkey (
+    id,
+    storage_bucket,
+    file_path,
+    file_name,
+    file_size_bytes,
+    mime_type,
+    is_primary
+  ),
+  community_resources!community_resources_resource_id_fkey (
+    id,
+    community_id,
+    community:communities!community_resources_community_id_fkey (
+      id,
+      name,
+      slug,
+      visibility
+    )
   )
 `
 
-interface MaterialQueryRow {
+interface ResourceQueryRow {
   id: string
-  unit_id: string
+  curriculum_subject_id: string
+  unit_id: string | null
+  category_id: string
   uploader_id: string
   title: string
   description: string | null
-  category: MaterialCategoryDb
-  file_path: string
-  file_name: string
-  file_size_bytes: number
-  mime_type: string
   academic_year: string | null
+  visibility: string
   download_count: number
   upvote_count: number
   created_at: string
   uploader: { id: string; full_name: string } | null
-  unit: {
+  category: { id: string; slug: string; name: string } | null
+  unit: { id: string; unit_number: number; title: string } | null
+  curriculum_subject: {
     id: string
-    unit_number: number
-    title: string
-    subject: {
+    semester_id: string
+    subject: { id: string; code: string; name: string } | null
+    semester: {
       id: string
-      code: string
-      name: string
-      semester: {
+      semester_number: number
+      label: string
+      branch: {
         id: string
-        semester_number: number
-        label: string
-        branch: {
+        name: string
+        short_code: string
+        course: {
           id: string
           name: string
           short_code: string
-          degree_course: {
+          college: {
             id: string
+            name: string
             short_code: string
-            college: {
-              id: string
-              name: string
-              short_code: string
-            } | null
           } | null
         } | null
       } | null
     } | null
   } | null
+  resource_files: Array<{
+    id: string
+    storage_bucket: string
+    file_path: string
+    file_name: string
+    file_size_bytes: number
+    mime_type: string
+    is_primary: boolean
+  }> | null
+  community_resources: Array<{
+    id: string
+    community_id: string
+    community: {
+      id: string
+      name: string
+      slug: string
+      visibility: string
+    } | null
+  }> | null
 }
 
-export function getMaterialPublicUrl(filePath: string): string {
+export function getMaterialPublicUrl(
+  filePath: string,
+  bucket = env.storageBucket,
+): string {
+  if (!filePath) return ''
   const client = getSupabaseClient()
-  const { data } = client.storage.from(env.storageBucket).getPublicUrl(filePath)
+  const { data } = client.storage.from(bucket).getPublicUrl(filePath)
   return data.publicUrl
 }
 
-function mapMaterialRow(row: MaterialQueryRow): StudyMaterialItem {
-  const subject = row.unit?.subject ?? null
-  const semester = subject?.semester ?? null
+function mapResourceRow(row: ResourceQueryRow): StudyMaterialItem {
+  const cs = row.curriculum_subject ?? null
+  const subject = cs?.subject ?? null
+  const semester = cs?.semester ?? null
   const branch = semester?.branch ?? null
-  const degreeCourse = branch?.degree_course ?? null
-  const college = degreeCourse?.college ?? null
+  const course = branch?.course ?? null
+  const college = course?.college ?? null
+
+  const primaryFile =
+    row.resource_files?.find((item) => item.is_primary) ??
+    row.resource_files?.[0] ??
+    null
+
+  const storageBucket = primaryFile?.storage_bucket ?? env.storageBucket
+  const filePath = primaryFile?.file_path ?? ''
+  const fileName = primaryFile?.file_name ?? 'Study_Resource.pdf'
+  const fileSizeBytes = primaryFile?.file_size_bytes ?? 0
+  const mimeType = primaryFile?.mime_type ?? 'application/pdf'
+
+  const communities: SharedCommunityRef[] = (row.community_resources ?? [])
+    .map((cr) => cr.community)
+    .filter((c): c is NonNullable<typeof c> => Boolean(c))
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      visibility: normalizeCommunityVisibility(c.visibility),
+    }))
 
   return {
     id: row.id,
+    curriculumSubjectId: row.curriculum_subject_id,
     unitId: row.unit_id,
+    categoryId: row.category_id,
+    categorySlug: row.category?.slug ?? 'other',
+    categoryLabel: row.category?.name ?? 'Other',
     uploaderId: row.uploader_id,
     uploaderName: row.uploader?.full_name ?? 'Student Contributor',
     title: row.title,
     description: row.description,
-    category: row.category,
-    categoryLabel: getCategoryLabel(row.category),
-    filePath: row.file_path,
-    fileName: row.file_name,
-    fileSizeBytes: row.file_size_bytes,
-    fileSizeLabel: formatFileSize(row.file_size_bytes),
-    mimeType: row.mime_type,
-    fileExtensionLabel: getFileExtensionLabel(row.mime_type, row.file_name),
+    visibility: normalizeResourceVisibility(row.visibility),
     academicYear: row.academic_year,
     downloadCount: row.download_count,
     upvoteCount: row.upvote_count,
     createdAt: row.created_at,
     uploadDateLabel: formatShortDate(row.created_at),
-    publicUrl: getMaterialPublicUrl(row.file_path),
+    fileId: primaryFile?.id ?? null,
+    storageBucket,
+    filePath,
+    fileName,
+    fileSizeBytes,
+    fileSizeLabel: formatFileSize(fileSizeBytes),
+    mimeType,
+    fileExtensionLabel: getFileExtensionLabel(mimeType, fileName),
+    publicUrl: getMaterialPublicUrl(filePath, storageBucket),
     unitNumber: row.unit?.unit_number ?? null,
     unitTitle: row.unit?.title ?? null,
     subjectId: subject?.id ?? null,
     subjectCode: subject?.code ?? 'SUB',
     subjectName: subject?.name ?? 'Subject',
-    semesterId: semester?.id ?? null,
+    semesterId: semester?.id ?? cs?.semester_id ?? null,
     semesterNumber: semester?.semester_number ?? null,
     semesterLabel: semester?.label ?? null,
     branchId: branch?.id ?? null,
     branchName: branch?.name ?? null,
     branchShortCode: branch?.short_code ?? null,
-    degreeCourseId: degreeCourse?.id ?? null,
-    degreeCourseShortCode: degreeCourse?.short_code ?? null,
+    courseId: course?.id ?? null,
+    courseName: course?.name ?? null,
+    courseShortCode: course?.short_code ?? null,
     collegeId: college?.id ?? null,
     collegeName: college?.name ?? null,
     collegeShortCode: college?.short_code ?? null,
+    communities,
   }
 }
 
 export async function fetchStudyMaterials(filters?: {
+  curriculumSubjectId?: string
   unitId?: string
-  category?: MaterialCategoryDb
+  categoryId?: string
   uploaderId?: string
   limit?: number
 }): Promise<StudyMaterialItem[]> {
   const client = getSupabaseClient()
   let query = client
-    .from('study_materials')
-    .select(MATERIAL_SELECT)
+    .from('resources')
+    .select(RESOURCE_SELECT)
     .order('created_at', { ascending: false })
 
+  if (filters?.curriculumSubjectId) {
+    query = query.eq('curriculum_subject_id', filters.curriculumSubjectId)
+  }
   if (filters?.unitId) {
     query = query.eq('unit_id', filters.unitId)
   }
-  if (filters?.category) {
-    query = query.eq('category', filters.category)
+  if (filters?.categoryId) {
+    query = query.eq('category_id', filters.categoryId)
   }
   if (filters?.uploaderId) {
     query = query.eq('uploader_id', filters.uploaderId)
@@ -334,16 +441,16 @@ export async function fetchStudyMaterials(filters?: {
   const { data, error } = await query
 
   if (error) {
-    throw new Error(formatSupabaseError(error, 'Failed to load study materials.'))
+    throw new Error(formatSupabaseError(error, 'Failed to load study resources.'))
   }
 
-  return ((data ?? []) as unknown as MaterialQueryRow[]).map(mapMaterialRow)
+  return ((data ?? []) as unknown as ResourceQueryRow[]).map(mapResourceRow)
 }
 
 function sanitizeStorageFileName(fileName: string): string {
   const normalized = fileName.trim().replace(/\s+/g, '_')
   const cleaned = normalized.replace(/[^a-zA-Z0-9._-]/g, '')
-  return cleaned || 'material.pdf'
+  return cleaned || 'resource.pdf'
 }
 
 export function resolveAllowedMimeType(file: File): string {
@@ -354,7 +461,9 @@ export function resolveAllowedMimeType(file: File): string {
   return EXTENSION_TO_MIME[ext] ?? ''
 }
 
-export function validateUploadFile(file: File): { valid: true; mimeType: string } | { valid: false; error: string } {
+export function validateUploadFile(
+  file: File,
+): { valid: true; mimeType: string } | { valid: false; error: string } {
   const maxBytes = env.maxUploadSizeMb * 1024 * 1024
   if (file.size <= 0) {
     return { valid: false, error: 'Selected file is empty.' }
@@ -379,13 +488,17 @@ export function validateUploadFile(file: File): { valid: true; mimeType: string 
 
 export interface UploadStudyMaterialInput {
   uploaderId: string
-  unitId: string
+  curriculumSubjectId: string
+  unitId?: string | null
+  categoryId: string
   title: string
   description?: string
-  category: MaterialCategoryDb
   academicYear?: string
+  visibility?: ResourceVisibilityDb
+  communityIds?: string[]
   file: File
   fulfillRequestId?: string
+  fulfillMessage?: string
 }
 
 export async function uploadStudyMaterial(
@@ -402,6 +515,16 @@ export async function uploadStudyMaterial(
     throw new Error('Title must be at least 3 characters.')
   }
 
+  const visibility = input.visibility ?? 'public'
+  const uniqueCommunityIds = Array.from(
+    new Set((input.communityIds ?? []).filter(Boolean)),
+  )
+  if (visibility === 'community' && uniqueCommunityIds.length === 0) {
+    throw new Error(
+      'Select at least one community when visibility is set to community.',
+    )
+  }
+
   const safeName = sanitizeStorageFileName(input.file.name)
   const objectId =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -409,7 +532,7 @@ export async function uploadStudyMaterial(
       : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 
   // First path segment must match auth.uid() to satisfy storage.objects RLS policy
-  const filePath = `${input.uploaderId}/${input.unitId}/${objectId}_${safeName}`
+  const filePath = `${input.uploaderId}/${input.curriculumSubjectId}/${objectId}_${safeName}`
 
   const { error: uploadError } = await client.storage
     .from(env.storageBucket)
@@ -419,66 +542,205 @@ export async function uploadStudyMaterial(
     })
 
   if (uploadError) {
-    throw new Error(formatSupabaseError(uploadError, 'Failed to upload file to Supabase Storage.'))
-  }
-
-  const { data: insertedRow, error: insertError } = await client
-    .from('study_materials')
-    .insert({
-      unit_id: input.unitId,
-      uploader_id: input.uploaderId,
-      title: cleanedTitle,
-      description: input.description?.trim() || null,
-      category: input.category,
-      file_path: filePath,
-      file_name: input.file.name,
-      file_size_bytes: input.file.size,
-      mime_type: validation.mimeType,
-      academic_year: input.academicYear?.trim() || null,
-    })
-    .select(MATERIAL_SELECT)
-    .single()
-
-  if (insertError || !insertedRow) {
-    // Roll back Storage upload so no orphaned file remains on Free Tier quota
-    await client.storage.from(env.storageBucket).remove([filePath])
     throw new Error(
-      formatSupabaseError(insertError, 'Failed to save study material metadata.'),
+      formatSupabaseError(uploadError, 'Failed to upload file to Supabase Storage.'),
     )
   }
 
+  const rollbackStorage = async () => {
+    await client.storage.from(env.storageBucket).remove([filePath])
+  }
+
+  const { data: insertedResource, error: resourceError } = await client
+    .from('resources')
+    .insert({
+      curriculum_subject_id: input.curriculumSubjectId,
+      unit_id: input.unitId || null,
+      category_id: input.categoryId,
+      uploader_id: input.uploaderId,
+      title: cleanedTitle,
+      description: input.description?.trim() || null,
+      academic_year: input.academicYear?.trim() || null,
+      visibility,
+    })
+    .select('id')
+    .single()
+
+  if (resourceError || !insertedResource) {
+    await rollbackStorage()
+    throw new Error(
+      formatSupabaseError(resourceError, 'Failed to save resource metadata.'),
+    )
+  }
+
+  const rollbackAll = async () => {
+    await client.from('resources').delete().eq('id', insertedResource.id)
+    await rollbackStorage()
+  }
+
+  const { error: fileRecordError } = await client.from('resource_files').insert({
+    resource_id: insertedResource.id,
+    uploader_id: input.uploaderId,
+    storage_bucket: env.storageBucket,
+    file_path: filePath,
+    file_name: input.file.name,
+    file_size_bytes: input.file.size,
+    mime_type: validation.mimeType,
+    is_primary: true,
+  })
+
+  if (fileRecordError) {
+    await rollbackAll()
+    throw new Error(
+      formatSupabaseError(fileRecordError, 'Failed to attach uploaded file record.'),
+    )
+  }
+
+  if (uniqueCommunityIds.length > 0) {
+    const { error: shareError } = await client.from('community_resources').insert(
+      uniqueCommunityIds.map((communityId) => ({
+        community_id: communityId,
+        resource_id: insertedResource.id,
+        shared_by: input.uploaderId,
+      })),
+    )
+
+    if (shareError) {
+      await rollbackAll()
+      throw new Error(
+        formatSupabaseError(
+          shareError,
+          'Failed to share resource with selected communities.',
+        ),
+      )
+    }
+  }
+
   if (input.fulfillRequestId) {
-    await client.rpc('fulfill_material_request', {
-      target_request_id: input.fulfillRequestId,
-      target_material_id: (insertedRow as unknown as MaterialQueryRow).id,
+    await client.from('request_responses').insert({
+      request_id: input.fulfillRequestId,
+      responder_id: input.uploaderId,
+      resource_id: insertedResource.id,
+      message:
+        input.fulfillMessage?.trim() ||
+        'Uploaded study resource in response to your request.',
     })
   }
 
-  return mapMaterialRow(insertedRow as unknown as MaterialQueryRow)
+  const { data: fullRow, error: fetchError } = await client
+    .from('resources')
+    .select(RESOURCE_SELECT)
+    .eq('id', insertedResource.id)
+    .single()
+
+  if (fetchError || !fullRow) {
+    throw new Error(
+      formatSupabaseError(fetchError, 'Uploaded resource could not be reloaded.'),
+    )
+  }
+
+  return mapResourceRow(fullRow as unknown as ResourceQueryRow)
 }
 
 export async function deleteStudyMaterial(
-  materialId: string,
-  filePath: string,
+  resourceId: string,
+  fallbackFilePath?: string | null,
 ): Promise<void> {
   const client = getSupabaseClient()
 
+  const { data: attachedFiles } = await client
+    .from('resource_files')
+    .select('storage_bucket, file_path')
+    .eq('resource_id', resourceId)
+
   const { error: deleteError } = await client
-    .from('study_materials')
+    .from('resources')
     .delete()
-    .eq('id', materialId)
+    .eq('id', resourceId)
 
   if (deleteError) {
-    throw new Error(formatSupabaseError(deleteError, 'Failed to delete study material.'))
+    throw new Error(formatSupabaseError(deleteError, 'Failed to delete study resource.'))
   }
 
-  await client.storage.from(env.storageBucket).remove([filePath])
+  const pathsByBucket = new Map<string, string[]>()
+  for (const file of attachedFiles ?? []) {
+    const existing = pathsByBucket.get(file.storage_bucket) ?? []
+    existing.push(file.file_path)
+    pathsByBucket.set(file.storage_bucket, existing)
+  }
+  if (pathsByBucket.size === 0 && fallbackFilePath) {
+    pathsByBucket.set(env.storageBucket, [fallbackFilePath])
+  }
+
+  await Promise.all(
+    Array.from(pathsByBucket.entries()).map(([bucket, paths]) =>
+      paths.length > 0 ? client.storage.from(bucket).remove(paths) : Promise.resolve(),
+    ),
+  )
 }
 
-export async function incrementMaterialDownload(materialId: string): Promise<void> {
+export async function updateResourceVisibility(
+  resourceId: string,
+  visibility: ResourceVisibilityDb,
+): Promise<StudyMaterialItem> {
   const client = getSupabaseClient()
-  const { error } = await client.rpc('increment_material_download', {
-    target_material_id: materialId,
+  const { data, error } = await client
+    .from('resources')
+    .update({ visibility })
+    .eq('id', resourceId)
+    .select(RESOURCE_SELECT)
+    .single()
+
+  if (error || !data) {
+    throw new Error(
+      formatSupabaseError(error, 'Failed to update resource visibility.'),
+    )
+  }
+
+  return mapResourceRow(data as unknown as ResourceQueryRow)
+}
+
+export async function shareResourceToCommunity(
+  resourceId: string,
+  communityId: string,
+  userId: string,
+): Promise<void> {
+  const client = getSupabaseClient()
+  const { error } = await client.from('community_resources').insert({
+    resource_id: resourceId,
+    community_id: communityId,
+    shared_by: userId,
+  })
+
+  if (error && error.code !== '23505') {
+    throw new Error(
+      formatSupabaseError(error, 'Failed to share resource with community.'),
+    )
+  }
+}
+
+export async function unshareResourceFromCommunity(
+  resourceId: string,
+  communityId: string,
+): Promise<void> {
+  const client = getSupabaseClient()
+  const { error } = await client
+    .from('community_resources')
+    .delete()
+    .eq('resource_id', resourceId)
+    .eq('community_id', communityId)
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(error, 'Failed to remove resource from community.'),
+    )
+  }
+}
+
+export async function incrementMaterialDownload(resourceId: string): Promise<void> {
+  const client = getSupabaseClient()
+  const { error } = await client.rpc('increment_resource_download', {
+    target_resource_id: resourceId,
   })
   if (error) {
     throw new Error(formatSupabaseError(error, 'Failed to record download count.'))
@@ -488,12 +750,14 @@ export async function incrementMaterialDownload(materialId: string): Promise<voi
 export async function fetchUserMaterialInteractions(userId: string): Promise<{
   bookmarkedIds: string[]
   votedIds: string[]
+  joinedCommunityIds: string[]
 }> {
   const client = getSupabaseClient()
 
-  const [bookmarksRes, votesRes] = await Promise.all([
-    client.from('material_bookmarks').select('material_id').eq('user_id', userId),
-    client.from('material_votes').select('material_id').eq('user_id', userId),
+  const [bookmarksRes, votesRes, membershipsRes] = await Promise.all([
+    client.from('bookmarks').select('resource_id').eq('user_id', userId),
+    client.from('resource_upvotes').select('resource_id').eq('user_id', userId),
+    client.from('community_members').select('community_id').eq('user_id', userId),
   ])
 
   if (bookmarksRes.error) {
@@ -502,15 +766,21 @@ export async function fetchUserMaterialInteractions(userId: string): Promise<{
   if (votesRes.error) {
     throw new Error(formatSupabaseError(votesRes.error, 'Failed to load upvotes.'))
   }
+  if (membershipsRes.error) {
+    throw new Error(
+      formatSupabaseError(membershipsRes.error, 'Failed to load community memberships.'),
+    )
+  }
 
   return {
-    bookmarkedIds: (bookmarksRes.data ?? []).map((row) => row.material_id),
-    votedIds: (votesRes.data ?? []).map((row) => row.material_id),
+    bookmarkedIds: (bookmarksRes.data ?? []).map((row) => row.resource_id),
+    votedIds: (votesRes.data ?? []).map((row) => row.resource_id),
+    joinedCommunityIds: (membershipsRes.data ?? []).map((row) => row.community_id),
   }
 }
 
 export async function toggleMaterialBookmark(
-  materialId: string,
+  resourceId: string,
   userId: string,
   currentlyBookmarked: boolean,
 ): Promise<boolean> {
@@ -518,9 +788,9 @@ export async function toggleMaterialBookmark(
 
   if (currentlyBookmarked) {
     const { error } = await client
-      .from('material_bookmarks')
+      .from('bookmarks')
       .delete()
-      .eq('material_id', materialId)
+      .eq('resource_id', resourceId)
       .eq('user_id', userId)
     if (error) {
       throw new Error(formatSupabaseError(error, 'Failed to remove bookmark.'))
@@ -528,18 +798,18 @@ export async function toggleMaterialBookmark(
     return false
   }
 
-  const { error } = await client.from('material_bookmarks').insert({
-    material_id: materialId,
+  const { error } = await client.from('bookmarks').insert({
+    resource_id: resourceId,
     user_id: userId,
   })
-  if (error) {
+  if (error && error.code !== '23505') {
     throw new Error(formatSupabaseError(error, 'Failed to save bookmark.'))
   }
   return true
 }
 
 export async function toggleMaterialVote(
-  materialId: string,
+  resourceId: string,
   userId: string,
   currentlyVoted: boolean,
 ): Promise<boolean> {
@@ -547,9 +817,9 @@ export async function toggleMaterialVote(
 
   if (currentlyVoted) {
     const { error } = await client
-      .from('material_votes')
+      .from('resource_upvotes')
       .delete()
-      .eq('material_id', materialId)
+      .eq('resource_id', resourceId)
       .eq('user_id', userId)
     if (error) {
       throw new Error(formatSupabaseError(error, 'Failed to remove upvote.'))
@@ -557,12 +827,41 @@ export async function toggleMaterialVote(
     return false
   }
 
-  const { error } = await client.from('material_votes').insert({
-    material_id: materialId,
+  const { error } = await client.from('resource_upvotes').insert({
+    resource_id: resourceId,
     user_id: userId,
   })
-  if (error) {
+  if (error && error.code !== '23505') {
     throw new Error(formatSupabaseError(error, 'Failed to record upvote.'))
+  }
+  return true
+}
+
+export async function toggleCommunityMembership(
+  communityId: string,
+  userId: string,
+  currentlyMember: boolean,
+): Promise<boolean> {
+  const client = getSupabaseClient()
+
+  if (currentlyMember) {
+    const { error } = await client
+      .from('community_members')
+      .delete()
+      .eq('community_id', communityId)
+      .eq('user_id', userId)
+    if (error) {
+      throw new Error(formatSupabaseError(error, 'Failed to leave community.'))
+    }
+    return false
+  }
+
+  const { error } = await client.from('community_members').insert({
+    community_id: communityId,
+    user_id: userId,
+  })
+  if (error && error.code !== '23505') {
+    throw new Error(formatSupabaseError(error, 'Failed to join community.'))
   }
   return true
 }
@@ -570,54 +869,119 @@ export async function toggleMaterialVote(
 const REQUEST_SELECT = `
   id,
   subject_id,
+  curriculum_subject_id,
   unit_id,
+  community_id,
+  category_id,
   requester_id,
   title,
   details,
-  category,
   status,
-  fulfilled_material_id,
+  fulfilled_resource_id,
   created_at,
+  category:resource_categories!material_requests_category_id_fkey ( id, slug, name ),
   subject:subjects!material_requests_subject_id_fkey ( id, code, name ),
+  curriculum_subject:curriculum_subjects!material_requests_curriculum_subject_id_fkey (
+    id,
+    subject:subjects!curriculum_subjects_subject_id_fkey ( id, code, name )
+  ),
   unit:units!material_requests_unit_id_fkey ( id, unit_number, title ),
-  requester:profiles!material_requests_requester_id_fkey ( id, full_name )
+  community:communities!material_requests_community_id_fkey ( id, name ),
+  requester:profiles!material_requests_requester_id_fkey ( id, full_name ),
+  responses:request_responses!request_responses_request_id_fkey (
+    id,
+    request_id,
+    responder_id,
+    resource_id,
+    message,
+    status,
+    created_at,
+    responder:profiles!request_responses_responder_id_fkey ( id, full_name ),
+    resource:resources!request_responses_resource_id_fkey ( id, title )
+  )
 `
+
+interface RequestResponseQueryRow {
+  id: string
+  request_id: string
+  responder_id: string
+  resource_id: string | null
+  message: string | null
+  status: string
+  created_at: string
+  responder: { id: string; full_name: string } | null
+  resource: { id: string; title: string } | null
+}
 
 interface MaterialRequestQueryRow {
   id: string
-  subject_id: string
+  subject_id: string | null
+  curriculum_subject_id: string | null
   unit_id: string | null
+  community_id: string | null
+  category_id: string
   requester_id: string
   title: string
   details: string | null
-  category: MaterialCategoryDb
   status: RequestStatusDb
-  fulfilled_material_id: string | null
+  fulfilled_resource_id: string | null
   created_at: string
+  category: { id: string; slug: string; name: string } | null
   subject: { id: string; code: string; name: string } | null
+  curriculum_subject: {
+    id: string
+    subject: { id: string; code: string; name: string } | null
+  } | null
   unit: { id: string; unit_number: number; title: string } | null
+  community: { id: string; name: string } | null
   requester: { id: string; full_name: string } | null
+  responses: RequestResponseQueryRow[] | null
+}
+
+function normalizeResponseStatus(
+  value: string,
+): RequestResponseItem['status'] {
+  if (value === 'accepted' || value === 'declined') return value
+  return 'submitted'
 }
 
 function mapRequestRow(row: MaterialRequestQueryRow): MaterialRequestItem {
+  const effectiveSubject = row.curriculum_subject?.subject ?? row.subject ?? null
+
   return {
     id: row.id,
-    subjectId: row.subject_id,
-    subjectCode: row.subject?.code ?? 'SUB',
-    subjectName: row.subject?.name ?? 'Subject',
+    subjectId: row.subject_id ?? effectiveSubject?.id ?? null,
+    curriculumSubjectId: row.curriculum_subject_id,
+    subjectCode: effectiveSubject?.code ?? 'SUB',
+    subjectName: effectiveSubject?.name ?? 'Subject',
     unitId: row.unit_id,
     unitNumber: row.unit?.unit_number ?? null,
     unitTitle: row.unit?.title ?? null,
+    communityId: row.community_id,
+    communityName: row.community?.name ?? null,
     requesterId: row.requester_id,
     requesterName: row.requester?.full_name ?? 'Student',
     title: row.title,
     details: row.details,
-    category: row.category,
-    categoryLabel: getCategoryLabel(row.category),
+    categoryId: row.category_id,
+    categorySlug: row.category?.slug ?? 'other',
+    categoryLabel: row.category?.name ?? 'Other',
     status: row.status,
-    fulfilledMaterialId: row.fulfilled_material_id,
+    fulfilledResourceId: row.fulfilled_resource_id,
     createdAt: row.created_at,
     postedDateLabel: formatShortDate(row.created_at),
+    responses: (row.responses ?? []).map((resp) => ({
+      id: resp.id,
+      requestId: resp.request_id,
+      responderId: resp.responder_id,
+      responderName: resp.responder?.full_name ?? 'Student Contributor',
+      resourceId: resp.resource_id,
+      resourceTitle: resp.resource?.title ?? null,
+      message: resp.message,
+      status: normalizeResponseStatus(resp.status),
+      createdAt: resp.created_at,
+      postedDateLabel: formatShortDate(resp.created_at),
+    })),
   }
 }
 
@@ -637,11 +1001,13 @@ export async function fetchMaterialRequests(): Promise<MaterialRequestItem[]> {
 
 export interface CreateMaterialRequestInput {
   requesterId: string
-  subjectId: string
+  subjectId?: string | null
+  curriculumSubjectId?: string | null
   unitId?: string | null
+  communityId?: string | null
+  categoryId: string
   title: string
   details?: string
-  category: MaterialCategoryDb
 }
 
 export async function createMaterialRequest(
@@ -657,11 +1023,13 @@ export async function createMaterialRequest(
     .from('material_requests')
     .insert({
       requester_id: input.requesterId,
-      subject_id: input.subjectId,
+      subject_id: input.subjectId || null,
+      curriculum_subject_id: input.curriculumSubjectId || null,
       unit_id: input.unitId || null,
+      community_id: input.communityId || null,
+      category_id: input.categoryId,
       title: cleanedTitle,
       details: input.details?.trim() || null,
-      category: input.category,
     })
     .select(REQUEST_SELECT)
     .single()
@@ -685,10 +1053,93 @@ export async function deleteMaterialRequest(requestId: string): Promise<void> {
   }
 }
 
+export async function createRequestResponse(input: {
+  requestId: string
+  responderId: string
+  resourceId?: string | null
+  message?: string
+}): Promise<void> {
+  const client = getSupabaseClient()
+  const { error } = await client.from('request_responses').insert({
+    request_id: input.requestId,
+    responder_id: input.responderId,
+    resource_id: input.resourceId || null,
+    message: input.message?.trim() || null,
+  })
+
+  if (error) {
+    throw new Error(formatSupabaseError(error, 'Failed to submit response.'))
+  }
+}
+
+export async function acceptRequestResponse(responseId: string): Promise<void> {
+  const client = getSupabaseClient()
+  const { error } = await client.rpc('accept_request_response', {
+    target_response_id: responseId,
+  })
+
+  if (error) {
+    throw new Error(formatSupabaseError(error, 'Failed to accept request response.'))
+  }
+}
+
+export async function fetchNotifications(userId: string): Promise<NotificationItem[]> {
+  const client = getSupabaseClient()
+  const { data, error } = await client
+    .from('notifications')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(30)
+
+  if (error) {
+    throw new Error(formatSupabaseError(error, 'Failed to load notifications.'))
+  }
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    userId: row.user_id,
+    actorId: row.actor_id,
+    type: row.type,
+    title: row.title,
+    body: row.body,
+    linkPath: row.link_path,
+    isRead: row.is_read,
+    createdAt: row.created_at,
+    dateLabel: formatShortDate(row.created_at),
+  }))
+}
+
+export async function markNotificationRead(notificationId: string): Promise<void> {
+  const client = getSupabaseClient()
+  const { error } = await client
+    .from('notifications')
+    .update({ is_read: true })
+    .eq('id', notificationId)
+
+  if (error) {
+    throw new Error(formatSupabaseError(error, 'Failed to update notification.'))
+  }
+}
+
+export async function markAllNotificationsRead(userId: string): Promise<void> {
+  const client = getSupabaseClient()
+  const { error } = await client
+    .from('notifications')
+    .update({ is_read: true })
+    .eq('user_id', userId)
+    .eq('is_read', false)
+
+  if (error) {
+    throw new Error(formatSupabaseError(error, 'Failed to mark notifications read.'))
+  }
+}
+
 export async function reportStudyMaterial(input: {
-  materialId: string
+  resourceId: string
   reporterId: string
   reason: string
+  details?: string
 }): Promise<void> {
   const client = getSupabaseClient()
   const cleanedReason = input.reason.trim()
@@ -696,10 +1147,11 @@ export async function reportStudyMaterial(input: {
     throw new Error('Please provide a brief reason (at least 4 characters).')
   }
 
-  const { error } = await client.from('material_reports').insert({
-    material_id: input.materialId,
+  const { error } = await client.from('reports').insert({
+    resource_id: input.resourceId,
     reporter_id: input.reporterId,
     reason: cleanedReason,
+    details: input.details?.trim() || null,
   })
 
   if (error) {

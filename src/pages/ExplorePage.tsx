@@ -30,25 +30,29 @@ import {
 } from '@/components/ui'
 import { useAcademicHierarchy } from '@/features/hierarchy'
 import {
-  MATERIAL_CATEGORY_OPTIONS,
   fetchStudyMaterials,
   incrementMaterialDownload,
   type StudyMaterialItem,
 } from '@/features/materials'
 import { formatSupabaseError } from '@/lib/supabase'
-import type { MaterialCategoryDb } from '@/types/database'
 import { cn } from '@/lib/utils'
 
 export function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const { catalog, loading: hierarchyLoading, error: hierarchyError, reload: reloadHierarchy } =
-    useAcademicHierarchy()
+  const {
+    catalog,
+    loading: hierarchyLoading,
+    error: hierarchyError,
+    reload: reloadHierarchy,
+  } = useAcademicHierarchy()
 
   const [materials, setMaterials] = useState<StudyMaterialItem[]>([])
   const [materialsLoading, setMaterialsLoading] = useState(true)
   const [materialsError, setMaterialsError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [previewMaterial, setPreviewMaterial] = useState<StudyMaterialItem | null>(null)
+  const [previewMaterial, setPreviewMaterial] = useState<StudyMaterialItem | null>(
+    null,
+  )
 
   const dialogRef = useRef<HTMLDialogElement>(null)
   const dialogTitleId = useId()
@@ -60,11 +64,14 @@ export function ExplorePage() {
   const subjectId = searchParams.get('subject') ?? ''
   const unitId = searchParams.get('unit') ?? ''
   const rawCategory = searchParams.get('category') ?? 'ALL'
-  const categoryFilter: 'ALL' | MaterialCategoryDb = MATERIAL_CATEGORY_OPTIONS.some(
-    (opt) => opt.value === rawCategory,
-  )
-    ? (rawCategory as MaterialCategoryDb)
-    : 'ALL'
+
+  const categoryFilter = useMemo(() => {
+    if (rawCategory === 'ALL') return 'ALL'
+    if (catalog.resourceCategories.length === 0) return rawCategory
+    return catalog.resourceCategories.some((c) => c.slug === rawCategory)
+      ? rawCategory
+      : 'ALL'
+  }, [catalog.resourceCategories, rawCategory])
 
   const loadMaterials = useCallback(async () => {
     setMaterialsLoading(true)
@@ -73,7 +80,9 @@ export function ExplorePage() {
       const rows = await fetchStudyMaterials()
       setMaterials(rows)
     } catch (err) {
-      setMaterialsError(formatSupabaseError(err, 'Unable to load study materials.'))
+      setMaterialsError(
+        formatSupabaseError(err, 'Unable to load study resources.'),
+      )
     } finally {
       setMaterialsLoading(false)
     }
@@ -90,7 +99,9 @@ export function ExplorePage() {
       })
       .catch((err) => {
         if (cancelled) return
-        setMaterialsError(formatSupabaseError(err, 'Unable to load study materials.'))
+        setMaterialsError(
+          formatSupabaseError(err, 'Unable to load study resources.'),
+        )
       })
       .finally(() => {
         if (!cancelled) {
@@ -128,18 +139,18 @@ export function ExplorePage() {
   const availableCourses = useMemo(
     () =>
       collegeId
-        ? catalog.degreeCourses.filter((c) => c.collegeId === collegeId)
-        : catalog.degreeCourses,
-    [catalog.degreeCourses, collegeId],
+        ? catalog.courses.filter((c) => c.collegeId === collegeId)
+        : catalog.courses,
+    [catalog.courses, collegeId],
   )
 
   const availableBranches = useMemo(
     () =>
       courseId
-        ? catalog.branches.filter((b) => b.degreeCourseId === courseId)
+        ? catalog.branches.filter((b) => b.courseId === courseId)
         : availableCourses.length > 0
           ? catalog.branches.filter((b) =>
-              availableCourses.some((c) => c.id === b.degreeCourseId),
+              availableCourses.some((c) => c.id === b.courseId),
             )
           : catalog.branches,
     [availableCourses, catalog.branches, courseId],
@@ -155,15 +166,24 @@ export function ExplorePage() {
     [availableBranches, branchId, catalog.semesters],
   )
 
-  const availableSubjects = useMemo(
+  const availableCurriculumSubjects = useMemo(
     () =>
       semesterId
-        ? catalog.subjects.filter((s) => s.semesterId === semesterId)
-        : catalog.subjects.filter((s) =>
-            availableSemesters.some((sem) => sem.id === s.semesterId),
+        ? catalog.curriculumSubjects.filter((cs) => cs.semesterId === semesterId)
+        : catalog.curriculumSubjects.filter((cs) =>
+            availableSemesters.some((sem) => sem.id === cs.semesterId),
           ),
-    [availableSemesters, catalog.subjects, semesterId],
+    [availableSemesters, catalog.curriculumSubjects, semesterId],
   )
+
+  const availableSubjects = useMemo(() => {
+    const subjectIds = new Set(
+      availableCurriculumSubjects.map((cs) => cs.subjectId),
+    )
+    return catalog.subjects.filter(
+      (sub) => subjectIds.size === 0 || subjectIds.has(sub.id),
+    )
+  }, [availableCurriculumSubjects, catalog.subjects])
 
   const availableUnits = useMemo(
     () =>
@@ -179,12 +199,14 @@ export function ExplorePage() {
     const q = searchQuery.trim().toLowerCase()
     return materials.filter((item) => {
       if (collegeId && item.collegeId !== collegeId) return false
-      if (courseId && item.degreeCourseId !== courseId) return false
+      if (courseId && item.courseId !== courseId) return false
       if (branchId && item.branchId !== branchId) return false
       if (semesterId && item.semesterId !== semesterId) return false
       if (subjectId && item.subjectId !== subjectId) return false
       if (unitId && item.unitId !== unitId) return false
-      if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false
+      if (categoryFilter !== 'ALL' && item.categorySlug !== categoryFilter) {
+        return false
+      }
       if (!q) return true
 
       return (
@@ -207,8 +229,12 @@ export function ExplorePage() {
     unitId,
   ])
 
+  const hasDemoHierarchy = catalog.colleges.some((c) => c.isDemo)
+
   const handleDownload = async (item: StudyMaterialItem) => {
-    window.open(item.publicUrl, '_blank', 'noopener,noreferrer')
+    if (item.publicUrl) {
+      window.open(item.publicUrl, '_blank', 'noopener,noreferrer')
+    }
     try {
       await incrementMaterialDownload(item.id)
       setMaterials((prev) =>
@@ -217,7 +243,7 @@ export function ExplorePage() {
         ),
       )
     } catch {
-      // Download file already opened; non-fatal if telemetry RPC fails.
+      // File already opened; non-fatal if telemetry RPC fails.
     }
   }
 
@@ -274,16 +300,22 @@ export function ExplorePage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2">
                 <FolderTree className="size-4 text-brand-accent-text" aria-hidden="true" />
-                <CardTitle as="h2">7-Level Academic Hierarchy Filter</CardTitle>
+                <CardTitle as="h2">Normalized Academic Hierarchy Filter</CardTitle>
               </span>
-              <Badge variant="outline" className="font-mono">
-                {catalog.colleges.length} {catalog.colleges.length === 1 ? 'college' : 'colleges'} ·{' '}
-                {catalog.subjects.length} subjects · {catalog.units.length} units
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                {hasDemoHierarchy ? (
+                  <Badge variant="secondary">Demo Curriculum · Editable</Badge>
+                ) : null}
+                <Badge variant="outline" className="font-mono">
+                  {catalog.colleges.length}{' '}
+                  {catalog.colleges.length === 1 ? 'college' : 'colleges'} ·{' '}
+                  {catalog.subjects.length} subjects · {catalog.units.length} units
+                </Badge>
+              </div>
             </div>
             <CardDescription>
-              Select College → Degree Course → Branch → Semester → Subject → Unit to narrow
-              study materials.
+              Select College → Course → Branch → Semester → Subject → Unit to narrow
+              study resources. Seeded JSPM University curriculum is editable demonstration data.
             </CardDescription>
           </CardHeader>
 
@@ -308,12 +340,13 @@ export function ExplorePage() {
                 {catalog.colleges.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.shortCode})
+                    {c.isDemo ? ' [Demo]' : ''}
                   </option>
                 ))}
               </select>
 
               <select
-                aria-label="Filter by degree course"
+                aria-label="Filter by course"
                 value={courseId}
                 onChange={(e) =>
                   updateHierarchyParam({
@@ -326,7 +359,7 @@ export function ExplorePage() {
                 }
                 className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
               >
-                <option value="">All Degree Courses ({availableCourses.length})</option>
+                <option value="">All Courses ({availableCourses.length})</option>
                 {availableCourses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.shortCode} · {c.name}
@@ -428,7 +461,11 @@ export function ExplorePage() {
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by category">
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="Filter by category"
+              >
                 <button
                   type="button"
                   aria-pressed={categoryFilter === 'ALL'}
@@ -442,14 +479,14 @@ export function ExplorePage() {
                 >
                   All
                 </button>
-                {MATERIAL_CATEGORY_OPTIONS.map((opt) => {
-                  const active = categoryFilter === opt.value
+                {catalog.resourceCategories.map((cat) => {
+                  const active = categoryFilter === cat.slug
                   return (
                     <button
-                      key={opt.value}
+                      key={cat.id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => updateHierarchyParam({ category: opt.value })}
+                      onClick={() => updateHierarchyParam({ category: cat.slug })}
                       className={cn(
                         'rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
                         active
@@ -457,7 +494,7 @@ export function ExplorePage() {
                           : 'border-border bg-background text-muted-foreground hover:text-foreground',
                       )}
                     >
-                      {opt.label}
+                      {cat.name}
                     </button>
                   )
                 })}
@@ -469,7 +506,10 @@ export function ExplorePage() {
         {isLoading ? (
           <Card>
             <CardContent className="flex items-center justify-center gap-2.5 p-10 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin text-brand-accent-text" aria-hidden="true" />
+              <Loader2
+                className="size-4 animate-spin text-brand-accent-text"
+                aria-hidden="true"
+              />
               <span>Loading academic catalog from Supabase...</span>
             </CardContent>
           </Card>
@@ -497,7 +537,9 @@ export function ExplorePage() {
                       {item.title}
                     </CardTitle>
                     <p className="text-xs font-medium text-muted-foreground">
-                      <span className="font-mono text-foreground/85">{item.subjectCode}</span>
+                      <span className="font-mono text-foreground/85">
+                        {item.subjectCode}
+                      </span>
                       {' · '}
                       {item.subjectName}
                       {item.unitNumber !== null ? ` · Unit ${item.unitNumber}` : ''}
@@ -552,12 +594,12 @@ export function ExplorePage() {
             <CardContent className="space-y-4 p-10 text-center">
               <p className="text-base font-semibold text-foreground">
                 {materials.length === 0
-                  ? 'No study materials uploaded yet'
-                  : 'No materials match your current filters'}
+                  ? 'No study resources uploaded yet'
+                  : 'No resources match your current filters'}
               </p>
               <p className="mx-auto max-w-md text-xs leading-relaxed text-muted-foreground">
                 {materials.length === 0
-                  ? `Connected to Supabase (${catalog.subjects.length} seeded subjects and ${catalog.units.length} units ready). Sign in to upload the first notes, PYQ, or lab manual!`
+                  ? `Connected to Supabase (${catalog.subjects.length} seeded subjects and ${catalog.units.length} units ready). Sign in to upload the first notes, PYQ, or practical manual!`
                   : 'Try clearing the search query or selecting a broader subject/category filter.'}
               </p>
               <div className="flex flex-wrap justify-center gap-3">
@@ -575,7 +617,7 @@ export function ExplorePage() {
                 ) : null}
                 <Button asChild variant="accent" size="sm">
                   <Link to="/upload">
-                    <span>Upload First Material</span>
+                    <span>Upload First Resource</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Link>
                 </Button>
@@ -602,11 +644,15 @@ export function ExplorePage() {
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="accent" className="font-mono">
-                      {previewMaterial.fileExtensionLabel} · {previewMaterial.fileSizeLabel}
+                      {previewMaterial.fileExtensionLabel} ·{' '}
+                      {previewMaterial.fileSizeLabel}
                     </Badge>
                     <Badge variant="secondary">{previewMaterial.categoryLabel}</Badge>
                   </div>
-                  <h2 id={dialogTitleId} className="font-heading text-lg font-bold text-foreground">
+                  <h2
+                    id={dialogTitleId}
+                    className="font-heading text-lg font-bold text-foreground"
+                  >
                     {previewMaterial.title}
                   </h2>
                   <p className="text-xs text-muted-foreground">
@@ -641,12 +687,18 @@ export function ExplorePage() {
                   />
                 ) : (
                   <div className="rounded-xl border border-border bg-background p-6 text-center text-xs text-muted-foreground">
-                    Inline preview is available for PDF and image files. Click Download to open{' '}
-                    <span className="font-mono text-foreground">{previewMaterial.fileName}</span>.
+                    Inline preview is available for PDF and image files. Click Download to
+                    open{' '}
+                    <span className="font-mono text-foreground">
+                      {previewMaterial.fileName}
+                    </span>
+                    .
                   </div>
                 )}
                 {previewMaterial.description ? (
-                  <p className="text-sm text-muted-foreground">{previewMaterial.description}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {previewMaterial.description}
+                  </p>
                 ) : null}
               </div>
 

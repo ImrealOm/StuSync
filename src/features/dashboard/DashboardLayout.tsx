@@ -51,6 +51,9 @@ function DashboardShellInner() {
     profile,
     materials,
     requests,
+    notifications,
+    markNotificationAsRead,
+    markAllAsRead,
     error,
     reloadWorkspace,
     searchQuery,
@@ -90,9 +93,9 @@ function DashboardShellInner() {
   const initials = getInitials(displayName)
   const collegeTitle = profile?.collegeName || 'Set your college'
   const academicSubtitle =
-    profile?.degreeCourseShortCode || profile?.branchShortCode || profile?.currentSemester
+    profile?.courseShortCode || profile?.branchShortCode || profile?.currentSemester
       ? [
-          profile.degreeCourseShortCode,
+          profile.courseShortCode,
           profile.currentSemester ? `Sem ${profile.currentSemester}` : null,
           profile.branchShortCode,
         ]
@@ -101,22 +104,42 @@ function DashboardShellInner() {
       : 'Complete profile setup'
 
   const openRequestsCount = requests.filter((r) => r.status === 'open').length
-  const recentNotifications = [
-    ...requests.slice(0, 2).map((req) => ({
-      id: `req-${req.id}`,
-      title: `Request: ${req.subjectCode}`,
-      detail: req.title,
-      timeLabel: req.postedDateLabel,
-      to: '/dashboard/requests',
-    })),
-    ...materials.slice(0, 2).map((mat) => ({
-      id: `mat-${mat.id}`,
-      title: `New ${mat.categoryLabel}`,
-      detail: `${mat.title} (${mat.subjectCode})`,
-      timeLabel: mat.uploadDateLabel,
-      to: '/dashboard/explore',
-    })),
-  ].slice(0, 4)
+  const unreadNotificationsCount = notifications.filter((n) => !n.isRead).length
+  const roleLabel = profile?.role
+    ? profile.role.charAt(0).toUpperCase() + profile.role.slice(1)
+    : 'Student'
+
+  const recentNotifications =
+    notifications.length > 0
+      ? notifications.slice(0, 5).map((item) => ({
+          id: item.id,
+          notificationId: item.id,
+          isRead: item.isRead,
+          title: item.title,
+          detail: item.body ?? 'Campus update',
+          timeLabel: item.dateLabel,
+          to: item.linkPath ?? '/dashboard',
+        }))
+      : [
+          ...requests.slice(0, 2).map((req) => ({
+            id: `req-${req.id}`,
+            notificationId: null as string | null,
+            isRead: true,
+            title: `Request: ${req.subjectCode}`,
+            detail: req.title,
+            timeLabel: req.postedDateLabel,
+            to: '/dashboard/requests',
+          })),
+          ...materials.slice(0, 2).map((mat) => ({
+            id: `mat-${mat.id}`,
+            notificationId: null as string | null,
+            isRead: true,
+            title: `New ${mat.categoryLabel}`,
+            detail: `${mat.title} (${mat.subjectCode})`,
+            timeLabel: mat.uploadDateLabel,
+            to: '/dashboard/explore',
+          })),
+        ].slice(0, 4)
 
   return (
     <div className="flex min-h-dvh bg-background text-foreground">
@@ -308,7 +331,7 @@ function DashboardShellInner() {
                   className="relative inline-flex size-10 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-accent cursor-pointer"
                 >
                   <Bell className="size-4" aria-hidden="true" />
-                  {openRequestsCount > 0 ? (
+                  {unreadNotificationsCount > 0 || openRequestsCount > 0 ? (
                     <span
                       className="absolute end-2 top-2 size-2 rounded-full bg-brand-accent"
                       aria-hidden="true"
@@ -324,9 +347,24 @@ function DashboardShellInner() {
                 >
                   <div className="flex items-center justify-between border-b border-border px-4 py-3">
                     <span className="font-heading text-sm font-semibold text-foreground">
-                      Recent Activity
+                      Notifications & Activity
                     </span>
-                    <Badge variant="outline">{openRequestsCount} open</Badge>
+                    <div className="flex items-center gap-2">
+                      {unreadNotificationsCount > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => void markAllAsRead()}
+                          className="text-[11px] font-medium text-brand-accent-text hover:underline cursor-pointer"
+                        >
+                          Mark all read
+                        </button>
+                      ) : null}
+                      <Badge variant="outline">
+                        {unreadNotificationsCount > 0
+                          ? `${unreadNotificationsCount} new`
+                          : `${openRequestsCount} open`}
+                      </Badge>
+                    </div>
                   </div>
                   {recentNotifications.length > 0 ? (
                     <ul className="divide-y divide-border">
@@ -334,8 +372,16 @@ function DashboardShellInner() {
                         <li key={item.id}>
                           <Link
                             to={item.to}
-                            onClick={() => hidePopoverSafe(notificationsRef.current)}
-                            className="block px-4 py-3 transition-colors hover:bg-accent/60"
+                            onClick={() => {
+                              if (item.notificationId && !item.isRead) {
+                                void markNotificationAsRead(item.notificationId)
+                              }
+                              hidePopoverSafe(notificationsRef.current)
+                            }}
+                            className={cn(
+                              'block px-4 py-3 transition-colors hover:bg-accent/60',
+                              !item.isRead && 'bg-brand-accent-subtle/40',
+                            )}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <p className="text-xs font-semibold text-foreground">
@@ -394,7 +440,7 @@ function DashboardShellInner() {
                         {displayName}
                       </p>
                       <Badge variant="accent" className="px-2 py-0 text-[10px]">
-                        Student
+                        {roleLabel}
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">

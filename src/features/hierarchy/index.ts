@@ -1,14 +1,20 @@
 export {
-  ensureUnit,
+  fetchAcademicEntityRequests,
   fetchBranches,
   fetchColleges,
-  fetchDegreeCourses,
+  fetchCommunities,
+  fetchCourses,
+  fetchCurriculumSubjects,
   fetchHierarchyCatalog,
+  fetchResourceCategories,
   fetchSemesters,
   fetchSubjects,
   fetchUnits,
-  type EnsureUnitInput,
+  reviewAcademicEntityRequest,
+  submitAcademicEntityRequest,
   type HierarchyCatalog,
+  type ReviewAcademicEntityRequestInput,
+  type SubmitAcademicEntityRequestInput,
 } from '@/features/hierarchy/hierarchyApi'
 export {
   useAcademicHierarchy,

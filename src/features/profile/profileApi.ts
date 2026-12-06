@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js'
 import { formatSupabaseError, getSupabaseClient } from '@/lib/supabase'
+import type { ProfileRoleDb } from '@/types/database'
 
 export interface StudentProfile {
   id: string
@@ -7,15 +8,19 @@ export interface StudentProfile {
   collegeId: string | null
   collegeName: string | null
   collegeShortCode: string | null
-  degreeCourseId: string | null
-  degreeCourseName: string | null
-  degreeCourseShortCode: string | null
+  courseId: string | null
+  courseName: string | null
+  courseShortCode: string | null
   branchId: string | null
   branchName: string | null
   branchShortCode: string | null
+  semesterId: string | null
+  semesterLabel: string | null
   currentSemester: number | null
   graduationYear: number | null
   avatarUrl: string | null
+  bio: string | null
+  role: ProfileRoleDb
   createdAt: string
   updatedAt: string
 }
@@ -23,42 +28,57 @@ export interface StudentProfile {
 export interface UpdateStudentProfileInput {
   fullName: string
   collegeId: string | null
-  degreeCourseId: string | null
+  courseId: string | null
   branchId: string | null
+  semesterId: string | null
   currentSemester: number | null
   graduationYear: number | null
+  bio?: string | null
 }
 
 const PROFILE_SELECT = `
   id,
   full_name,
   college_id,
-  degree_course_id,
+  course_id,
   branch_id,
+  semester_id,
   current_semester,
   graduation_year,
   avatar_url,
+  bio,
+  role,
   created_at,
   updated_at,
   college:colleges!profiles_college_id_fkey ( name, short_code ),
-  degree_course:degree_courses!profiles_degree_course_id_fkey ( name, short_code ),
-  branch:branches!profiles_branch_id_fkey ( name, short_code )
+  course:courses!profiles_course_id_fkey ( name, short_code ),
+  branch:branches!profiles_branch_id_fkey ( name, short_code ),
+  semester:semesters!profiles_semester_id_fkey ( label )
 `
 
 interface ProfileQueryRow {
   id: string
   full_name: string
   college_id: string | null
-  degree_course_id: string | null
+  course_id: string | null
   branch_id: string | null
+  semester_id: string | null
   current_semester: number | null
   graduation_year: number | null
   avatar_url: string | null
+  bio: string | null
+  role: string
   created_at: string
   updated_at: string
   college: { name: string; short_code: string } | null
-  degree_course: { name: string; short_code: string } | null
+  course: { name: string; short_code: string } | null
   branch: { name: string; short_code: string } | null
+  semester: { label: string } | null
+}
+
+function normalizeRole(role: string): ProfileRoleDb {
+  if (role === 'moderator' || role === 'admin') return role
+  return 'student'
 }
 
 function mapProfileRow(row: ProfileQueryRow): StudentProfile {
@@ -68,15 +88,19 @@ function mapProfileRow(row: ProfileQueryRow): StudentProfile {
     collegeId: row.college_id,
     collegeName: row.college?.name ?? null,
     collegeShortCode: row.college?.short_code ?? null,
-    degreeCourseId: row.degree_course_id,
-    degreeCourseName: row.degree_course?.name ?? null,
-    degreeCourseShortCode: row.degree_course?.short_code ?? null,
+    courseId: row.course_id,
+    courseName: row.course?.name ?? null,
+    courseShortCode: row.course?.short_code ?? null,
     branchId: row.branch_id,
     branchName: row.branch?.name ?? null,
     branchShortCode: row.branch?.short_code ?? null,
+    semesterId: row.semester_id,
+    semesterLabel: row.semester?.label ?? null,
     currentSemester: row.current_semester,
     graduationYear: row.graduation_year,
     avatarUrl: row.avatar_url,
+    bio: row.bio,
+    role: normalizeRole(row.role),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -115,6 +139,7 @@ export async function ensureStudentProfile(user: User): Promise<StudentProfile> 
     {
       id: user.id,
       full_name: derivedName,
+      role: 'student',
     },
     { onConflict: 'id', ignoreDuplicates: true },
   )
@@ -130,6 +155,16 @@ export async function ensureStudentProfile(user: User): Promise<StudentProfile> 
   return created
 }
 
+export function isProfileCompleted(profile: StudentProfile | null): boolean {
+  return Boolean(
+    profile &&
+      profile.collegeId &&
+      profile.courseId &&
+      profile.branchId &&
+      (profile.semesterId || profile.currentSemester),
+  )
+}
+
 export async function updateStudentProfile(
   userId: string,
   input: UpdateStudentProfileInput,
@@ -140,15 +175,18 @@ export async function updateStudentProfile(
     throw new Error('Full name must be at least 2 characters.')
   }
 
+  // Never include `role` in student updates — protected by both RLS and DB trigger
   const { error } = await client
     .from('profiles')
     .update({
       full_name: cleanedName,
       college_id: input.collegeId,
-      degree_course_id: input.degreeCourseId,
+      course_id: input.courseId,
       branch_id: input.branchId,
+      semester_id: input.semesterId,
       current_semester: input.currentSemester,
       graduation_year: input.graduationYear,
+      bio: input.bio?.trim() || null,
     })
     .eq('id', userId)
 
