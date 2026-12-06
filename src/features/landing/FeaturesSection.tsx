@@ -95,7 +95,13 @@ export function FeaturesSection() {
           {FEATURES.map((feature) => {
             const Icon = feature.icon
             return (
-              <Card key={feature.title} interactive className={cn('flex flex-col', feature.span)}>
+              <Card
+                key={feature.title}
+                interactive
+                spotlight
+                spotlightRadius={170}
+                className={cn('flex flex-col', feature.span)}
+              >
                 <CardHeader className="pb-3">
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="flex size-10 items-center justify-center rounded-xl border border-border bg-background text-brand-accent-text">

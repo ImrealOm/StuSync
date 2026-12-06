@@ -1,11 +1,23 @@
 import type { HTMLAttributes, Ref } from 'react'
+import { SpotlightOverlay } from '@/components/ui/mouse-spotlight'
 import { cn } from '@/lib/utils'
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   interactive?: boolean
+  spotlight?: boolean
+  spotlightRadius?: number
+  spotlightIntensity?: 'subtle' | 'medium'
 }
 
-export function Card({ className, interactive = false, ...props }: CardProps) {
+export function Card({
+  className,
+  interactive = false,
+  spotlight = false,
+  spotlightRadius = 170,
+  spotlightIntensity = 'subtle',
+  children,
+  ...props
+}: CardProps) {
   return (
     <div
       className={cn(
@@ -13,10 +25,19 @@ export function Card({ className, interactive = false, ...props }: CardProps) {
         interactive
           ? 'surface-card-interactive hover:border-foreground/25'
           : 'surface-card',
+        spotlight && 'relative isolate overflow-hidden',
         className,
       )}
       {...props}
-    />
+    >
+      {spotlight ? (
+        <SpotlightOverlay
+          radius={spotlightRadius}
+          intensity={spotlightIntensity}
+        />
+      ) : null}
+      {children}
+    </div>
   )
 }
 

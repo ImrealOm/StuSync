@@ -26,6 +26,7 @@ export {
   updateResourceVisibility,
   uploadStudyMaterial,
   validateUploadFile,
+  validateUploadFileSignature,
   type CreateMaterialRequestInput,
   type MaterialFileExtensionLabel,
   type MaterialRequestItem,

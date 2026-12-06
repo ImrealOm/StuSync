@@ -14,7 +14,7 @@ import {
 import { env } from '@/config/env'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
 import { DashboardPageHeader } from '@/features/dashboard/DashboardPageHeader'
-import { formatFileSize, validateUploadFile } from '@/features/materials'
+import { formatFileSize, validateUploadFileSignature } from '@/features/materials'
 import { formatSupabaseError } from '@/lib/supabase'
 import type { ResourceVisibilityDb } from '@/types/database'
 
@@ -223,14 +223,14 @@ export function DashboardUploadPage() {
     )
   }
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     setFileError(null)
     const file = event.target.files?.[0] ?? null
     if (!file) {
       setSelectedFile(null)
       return
     }
-    const validation = validateUploadFile(file)
+    const validation = await validateUploadFileSignature(file)
     if (!validation.valid) {
       setFileError(validation.error)
       setSelectedFile(null)

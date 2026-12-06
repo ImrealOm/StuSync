@@ -13,4 +13,11 @@ export {
   type CardProps,
   type CardTitleProps,
 } from '@/components/ui/card'
+export { CustomCursor } from '@/components/ui/custom-cursor'
 export { Input, InputField, type InputFieldProps, type InputProps } from '@/components/ui/input'
+export {
+  MouseSpotlight,
+  SpotlightOverlay,
+  type MouseSpotlightProps,
+  type SpotlightOverlayProps,
+} from '@/components/ui/mouse-spotlight'

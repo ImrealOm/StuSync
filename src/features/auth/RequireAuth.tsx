@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Button, Card, CardContent } from '@/components/ui'
 import { useAuth } from '@/features/auth/auth-context'
+import { sanitizeInternalRoutePath } from '@/lib/security'
 
 export interface RequireAuthProps {
   children: ReactNode
@@ -49,7 +50,10 @@ export function RequireAuth({
   }
 
   if (!user) {
-    const redirectTarget = `${location.pathname}${location.search}`
+    const redirectTarget = sanitizeInternalRoutePath(
+      `${location.pathname}${location.search}`,
+      '/dashboard',
+    )
     return <Navigate to="/login" replace state={{ from: redirectTarget }} />
   }
 

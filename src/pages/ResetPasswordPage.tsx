@@ -18,6 +18,7 @@ import {
   InputField,
 } from '@/components/ui'
 import { useAuth } from '@/features/auth'
+import { validateStrongPassword } from '@/lib/security'
 import { formatSupabaseError, supabase } from '@/lib/supabase'
 
 export function ResetPasswordPage() {
@@ -79,12 +80,8 @@ export function ResetPasswordPage() {
     }
   }, [])
 
-  const validateNewPassword = (value = newPassword): string | undefined => {
-    if (value.length < 8) {
-      return 'New password must be at least 8 characters.'
-    }
-    return undefined
-  }
+  const validateNewPassword = (value = newPassword): string | undefined =>
+    validateStrongPassword(value)
 
   const validateConfirmPassword = (
     value = confirmPassword,
@@ -225,7 +222,7 @@ export function ResetPasswordPage() {
                   type="password"
                   autoComplete="new-password"
                   showPasswordToggle
-                  hint="Minimum 8 characters required."
+                  hint="Minimum 8 characters, including letters and a number."
                   value={newPassword}
                   onChange={(event) => {
                     const next = event.target.value

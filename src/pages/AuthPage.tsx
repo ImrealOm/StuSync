@@ -19,6 +19,7 @@ import {
 } from '@/components/ui'
 import { supabaseConfigStatus } from '@/config/env'
 import { useAuth } from '@/features/auth'
+import { sanitizeInternalRoutePath, validateStrongPassword } from '@/lib/security'
 
 export interface AuthPageProps {
   mode?: 'login' | 'signup'
@@ -54,8 +55,10 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
   } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const redirectTarget =
-    (location.state as LocationState | null)?.from || '/dashboard'
+  const redirectTarget = sanitizeInternalRoutePath(
+    (location.state as LocationState | null)?.from,
+    '/dashboard',
+  )
 
   const isSignup = mode === 'signup'
 
@@ -99,10 +102,10 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
       return undefined
     }
     if (field === 'password') {
-      if (isSignup && curPassword.length < 8) {
-        return 'Password must be at least 8 characters long.'
+      if (isSignup) {
+        return validateStrongPassword(curPassword)
       }
-      if (!isSignup && curPassword.length === 0) {
+      if (curPassword.length === 0) {
         return 'Enter your account password.'
       }
       return undefined
@@ -407,7 +410,7 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
                   }}
                   onBlur={() => handleFieldBlur('password')}
                   error={fieldErrors.password}
-                  hint={isSignup ? 'Minimum 8 characters required.' : undefined}
+                  hint={isSignup ? 'Minimum 8 characters, including letters and a number.' : undefined}
                   placeholder="••••••••"
                   minLength={isSignup ? 8 : undefined}
                   required

@@ -26,6 +26,7 @@ import { env, supabaseConfigStatus } from '@/config/env'
 import { useAuth } from '@/features/auth'
 import { DashboardPageHeader } from '@/features/dashboard/DashboardPageHeader'
 import { AcademicProfileForm } from '@/features/profile'
+import { validateStrongPassword } from '@/lib/security'
 import {
   testSupabaseConnection,
   type SupabaseConnectionResult,
@@ -56,8 +57,9 @@ export function DashboardSettingsPage() {
     setPasswordError(null)
     setPasswordSuccess(false)
 
-    if (newPassword.length < 8) {
-      setPasswordError('New password must be at least 8 characters long.')
+    const strengthError = validateStrongPassword(newPassword)
+    if (strengthError) {
+      setPasswordError(strengthError)
       return
     }
     if (confirmPassword !== newPassword) {
@@ -173,7 +175,7 @@ export function DashboardSettingsPage() {
                 type="password"
                 autoComplete="new-password"
                 showPasswordToggle
-                hint="Minimum 8 characters."
+                hint="Minimum 8 characters, including letters and a number."
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 minLength={8}

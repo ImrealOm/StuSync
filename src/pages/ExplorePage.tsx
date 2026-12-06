@@ -34,6 +34,7 @@ import {
   incrementMaterialDownload,
   type StudyMaterialItem,
 } from '@/features/materials'
+import { isTrustedSupabaseStorageUrl } from '@/lib/security'
 import { formatSupabaseError } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
@@ -232,7 +233,7 @@ export function ExplorePage() {
   const hasDemoHierarchy = catalog.colleges.some((c) => c.isDemo)
 
   const handleDownload = async (item: StudyMaterialItem) => {
-    if (item.publicUrl) {
+    if (isTrustedSupabaseStorageUrl(item.publicUrl)) {
       window.open(item.publicUrl, '_blank', 'noopener,noreferrer')
     }
     try {
@@ -673,16 +674,20 @@ export function ExplorePage() {
               </div>
 
               <div className="space-y-4 p-6">
-                {previewMaterial.mimeType === 'application/pdf' ? (
+                {previewMaterial.mimeType === 'application/pdf' &&
+                isTrustedSupabaseStorageUrl(previewMaterial.publicUrl) ? (
                   <iframe
                     src={previewMaterial.publicUrl}
                     title={previewMaterial.title}
+                    referrerPolicy="no-referrer"
                     className="h-[55dvh] w-full rounded-xl border border-border bg-background"
                   />
-                ) : previewMaterial.mimeType.startsWith('image/') ? (
+                ) : previewMaterial.mimeType.startsWith('image/') &&
+                  isTrustedSupabaseStorageUrl(previewMaterial.publicUrl) ? (
                   <img
                     src={previewMaterial.publicUrl}
                     alt={previewMaterial.title}
+                    referrerPolicy="no-referrer"
                     className="max-h-[55dvh] w-full rounded-xl border border-border object-contain bg-background"
                   />
                 ) : (

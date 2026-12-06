@@ -45,6 +45,7 @@ import {
   type StudyMaterialItem,
   type UploadStudyMaterialInput,
 } from '@/features/materials'
+import { isTrustedSupabaseStorageUrl } from '@/lib/security'
 import { formatSupabaseError } from '@/lib/supabase'
 import type { AcademicEntityRequest, Community } from '@/types/academic'
 import type { ResourceVisibilityDb } from '@/types/database'
@@ -284,7 +285,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   )
 
   const downloadMaterial = useCallback(async (material: StudyMaterialItem) => {
-    if (material.publicUrl) {
+    if (isTrustedSupabaseStorageUrl(material.publicUrl)) {
       window.open(material.publicUrl, '_blank', 'noopener,noreferrer')
     }
     try {

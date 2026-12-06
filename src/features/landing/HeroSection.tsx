@@ -1,6 +1,6 @@
 import { ArrowRight, BookOpen, Check, ChevronRight, FileText, FolderTree, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Badge, Button, Card, CardContent } from '@/components/ui'
+import { Badge, Button, Card, CardContent, MouseSpotlight } from '@/components/ui'
 import { ACADEMIC_HIERARCHY_LEVELS, siteConfig } from '@/config/site'
 
 const SAMPLE_UNITS = [
@@ -26,7 +26,12 @@ const SAMPLE_UNITS = [
 
 export function HeroSection() {
   return (
-    <section className="border-b border-border py-14 sm:py-20 lg:py-24">
+    <MouseSpotlight
+      as="section"
+      radius={200}
+      intensity="medium"
+      className="border-b border-border py-14 sm:py-20 lg:py-24"
+    >
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-8">
         <div className="space-y-6 lg:col-span-7">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -82,7 +87,7 @@ export function HeroSection() {
         </div>
 
         <div className="lg:col-span-5">
-          <Card className="overflow-hidden">
+          <Card spotlight spotlightRadius={170} className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-border bg-background/70 px-4 py-3">
               <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                 <BookOpen className="size-3.5 text-brand-accent-text" aria-hidden="true" />
@@ -148,6 +153,6 @@ export function HeroSection() {
           </Card>
         </div>
       </div>
-    </section>
+    </MouseSpotlight>
   )
 }

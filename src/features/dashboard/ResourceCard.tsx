@@ -66,7 +66,13 @@ export function ResourceCard({
   }
 
   return (
-    <Card interactive className={cn('flex flex-col justify-between', className)}>
+    <Card
+      interactive
+      spotlight
+      spotlightRadius={175}
+      spotlightIntensity="subtle"
+      className={cn('flex flex-col justify-between', className)}
+    >
       <CardHeader className="gap-3 pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">

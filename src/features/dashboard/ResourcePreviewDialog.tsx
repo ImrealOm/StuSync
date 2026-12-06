@@ -13,6 +13,7 @@ import {
 import { useEffect, useId, useRef, useState } from 'react'
 import { Badge, Button, Input } from '@/components/ui'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
+import { isTrustedSupabaseStorageUrl } from '@/lib/security'
 import { cn } from '@/lib/utils'
 
 /**
@@ -150,21 +151,26 @@ export function ResourcePreviewDialog() {
           </div>
 
           <div className="space-y-5 p-6">
-            {previewMaterial.mimeType === 'application/pdf' ? (
+            {previewMaterial.mimeType === 'application/pdf' &&
+            isTrustedSupabaseStorageUrl(previewMaterial.publicUrl) ? (
               <iframe
                 src={previewMaterial.publicUrl}
                 title={previewMaterial.title}
+                referrerPolicy="no-referrer"
                 className="h-[52dvh] w-full rounded-xl border border-border bg-background"
               />
-            ) : previewMaterial.mimeType.startsWith('image/') ? (
+            ) : previewMaterial.mimeType.startsWith('image/') &&
+              isTrustedSupabaseStorageUrl(previewMaterial.publicUrl) ? (
               <img
                 src={previewMaterial.publicUrl}
                 alt={previewMaterial.title}
+                referrerPolicy="no-referrer"
                 className="max-h-[52dvh] w-full rounded-xl border border-border bg-background object-contain"
               />
             ) : (
               <div className="rounded-xl border border-border bg-background p-5 text-xs text-muted-foreground">
-                Inline browser preview is supported for PDF and image files. Download{' '}
+                Inline browser preview is available for verified PDF and image
+                resources. Download{' '}
                 <span className="font-mono text-foreground">
                   {previewMaterial.fileName}
                 </span>{' '}

@@ -26,6 +26,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  SpotlightOverlay,
 } from '@/components/ui'
 import { useAuth } from '@/features/auth'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
@@ -212,7 +213,7 @@ export function DashboardHomePage() {
         aria-label="Academic profile and quick categories"
         className="grid gap-4 lg:grid-cols-12"
       >
-        <Card className="lg:col-span-5">
+        <Card spotlight spotlightRadius={175} className="lg:col-span-5">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2">
@@ -278,7 +279,7 @@ export function DashboardHomePage() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-7">
+        <Card spotlight spotlightRadius={185} className="lg:col-span-7">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <CardTitle as="h2">Resource Categories</CardTitle>
@@ -301,8 +302,9 @@ export function DashboardHomePage() {
                 <Link
                   key={item.id}
                   to={item.to}
-                  className="group flex items-start justify-between gap-3 rounded-xl border border-border bg-background p-4 transition-colors hover:border-foreground/30 hover:bg-accent/40"
+                  className="group relative isolate overflow-hidden flex items-start justify-between gap-3 rounded-xl border border-border bg-background p-4 transition-colors hover:border-foreground/30 hover:bg-accent/40"
                 >
+                  <SpotlightOverlay radius={155} />
                   <div className="flex items-start gap-3">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card text-brand-accent-text">
                       <Icon className="size-4" aria-hidden="true" />
@@ -377,8 +379,9 @@ export function DashboardHomePage() {
                 <Link
                   key={subject.id}
                   to={`/dashboard/subjects?code=${subject.code}`}
-                  className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/30"
+                  className="relative isolate overflow-hidden flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/30"
                 >
+                  <SpotlightOverlay radius={155} />
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <Badge variant="accent" className="font-mono text-[11px]">
@@ -504,7 +507,7 @@ export function DashboardHomePage() {
         aria-label="Community requests and activity"
         className="grid gap-4 lg:grid-cols-12"
       >
-        <Card className="lg:col-span-7">
+        <Card spotlight spotlightRadius={180} className="lg:col-span-7">
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2">
@@ -566,7 +569,7 @@ export function DashboardHomePage() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-5">
+        <Card spotlight spotlightRadius={175} className="lg:col-span-5">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2">

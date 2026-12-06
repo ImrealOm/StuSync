@@ -38,6 +38,16 @@
   --border: #e4e4e7;
   --input: #71717a;
   --ring: #3f6212;
+
+  /* Custom Cursor & Mouse Spotlight Tokens (Emerald Green SaaS Spec) */
+  --cursor-primary: #22c55e;
+  --cursor-ring: #4ade80;
+  --cursor-dot: #86efac;
+  --cursor-ring-glow: rgb(34 197 94 / 0.24);
+  --cursor-ring-bg: rgb(34 197 94 / 0.08);
+  --cursor-dot-shadow: 0 0 0 1px rgb(21 128 61 / 0.35), 0 0 10px rgb(34 197 94 / 0.45);
+  --spotlight-subtle-opacity: 0.12;
+  --spotlight-medium-opacity: 0.16;
 }
 
 @media (pointer: coarse) {
@@ -78,6 +88,12 @@
   --border: #27272a;
   --input: #52525b;
   --ring: #a3e635;
+
+  --cursor-ring-glow: rgb(34 197 94 / 0.36);
+  --cursor-ring-bg: rgb(34 197 94 / 0.12);
+  --cursor-dot-shadow: 0 0 12px rgb(34 197 94 / 0.72), 0 0 4px rgb(134 239 172 / 0.85);
+  --spotlight-subtle-opacity: 0.14;
+  --spotlight-medium-opacity: 0.19;
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -213,6 +229,197 @@
 
   .surface-card-interactive:hover {
     transform: translateY(-2px);
+  }
+}
+
+/* ==========================================================================
+   Interactive Custom Cursor & Background Mouse Spotlight
+   ========================================================================== */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html.has-custom-cursor,
+  html.has-custom-cursor * {
+    cursor: none;
+  }
+
+  html.has-custom-cursor
+    :is(
+      input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="range"]),
+      textarea,
+      [contenteditable="true"],
+      [contenteditable=""]
+    ) {
+    cursor: text !important;
+  }
+
+  html.has-custom-cursor select,
+  html.has-custom-cursor dialog[open],
+  html.has-custom-cursor dialog[open] * {
+    cursor: auto;
+  }
+
+  html.has-custom-cursor :where([popover]:popover-open, [popover].\:popover-open),
+  html.has-custom-cursor :where([popover]:popover-open, [popover].\:popover-open) * {
+    cursor: auto;
+  }
+
+  html.has-custom-cursor dialog[open] :where(a[href], button, [role="button"]) {
+    cursor: pointer;
+  }
+
+  html.has-custom-cursor :where([popover]:popover-open, [popover].\:popover-open) :where(a[href], button, [role="button"]) {
+    cursor: pointer;
+  }
+
+  html.has-custom-cursor
+    dialog[open]
+    :is(
+      input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="range"]),
+      textarea
+    ) {
+    cursor: text;
+  }
+
+  .custom-cursor-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .custom-cursor-ring {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 34px;
+    height: 34px;
+    margin-left: -17px;
+    margin-top: -17px;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  .custom-cursor-ring-press {
+    width: 100%;
+    height: 100%;
+    transform: scale(1);
+    transition-property: transform;
+    transition-duration: 240ms;
+    transition-timing-function: ease-out;
+    transition-timing-function: linear(0, 0.45 18%, 1.14 48%, 0.97 76%, 1);
+  }
+
+  .custom-cursor-layer[data-pressed="true"] .custom-cursor-ring-press {
+    transform: scale(0.76);
+    transition-duration: 100ms;
+    transition-timing-function: ease-out;
+  }
+
+  .custom-cursor-ring-visual {
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    border: 1.5px solid var(--cursor-ring);
+    box-shadow:
+      0 0 18px var(--cursor-ring-glow),
+      inset 0 0 8px rgb(34 197 94 / 0.08);
+    opacity: 0;
+    transform: scale(0.84);
+    transition:
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 180ms ease,
+      border-color 200ms ease,
+      background-color 200ms ease,
+      box-shadow 200ms ease;
+  }
+
+  .custom-cursor-layer[data-visible="true"][data-native="false"] .custom-cursor-ring-visual {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* 34px * 1.529412 = 52px exact hover diameter while staying compositor-only */
+  .custom-cursor-layer[data-visible="true"][data-native="false"][data-hover="true"]
+    .custom-cursor-ring-visual {
+    transform: scale(1.529412);
+    border-color: var(--cursor-primary);
+    background-color: var(--cursor-ring-bg);
+    box-shadow:
+      0 0 24px var(--cursor-ring-glow),
+      0 0 8px rgb(134 239 172 / 0.22);
+  }
+
+  .custom-cursor-dot {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 6px;
+    height: 6px;
+    margin-left: -3px;
+    margin-top: -3px;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  .custom-cursor-dot-visual {
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    background-color: var(--cursor-dot);
+    box-shadow: var(--cursor-dot-shadow);
+    opacity: 0;
+    transform: scale(0.85);
+    transition:
+      transform 160ms ease,
+      opacity 140ms ease,
+      background-color 160ms ease;
+  }
+
+  .custom-cursor-layer[data-visible="true"][data-native="false"] .custom-cursor-dot-visual {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .custom-cursor-layer[data-visible="true"][data-native="false"][data-hover="true"]
+    .custom-cursor-dot-visual {
+    background-color: var(--cursor-primary);
+    transform: scale(0.85);
+  }
+
+  .custom-cursor-layer[data-visible="true"][data-native="false"][data-pressed="true"]
+    .custom-cursor-dot-visual {
+    transform: scale(1.3);
+  }
+
+  .mouse-spotlight-glow {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -10;
+    pointer-events: none;
+    border-radius: 9999px;
+    opacity: 0;
+    will-change: transform, opacity;
+    transition: opacity 220ms ease;
+    background: radial-gradient(
+      circle,
+      rgb(34 197 94 / var(--spotlight-subtle-opacity)) 0%,
+      rgb(74 222 128 / calc(var(--spotlight-subtle-opacity) * 0.45)) 42%,
+      transparent 72%
+    );
+  }
+
+  .mouse-spotlight-glow[data-intensity="medium"] {
+    background: radial-gradient(
+      circle,
+      rgb(34 197 94 / var(--spotlight-medium-opacity)) 0%,
+      rgb(74 222 128 / calc(var(--spotlight-medium-opacity) * 0.48)) 42%,
+      transparent 72%
+    );
+  }
+
+  .mouse-spotlight-glow[data-active="true"] {
+    opacity: 1;
   }
 }
 

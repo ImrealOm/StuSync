@@ -1,4 +1,5 @@
 import { env } from '@/config/env'
+import { isTrustedSupabaseStorageUrl, verifyFileMagicBytes } from '@/lib/security'
 import { formatSupabaseError, getSupabaseClient } from '@/lib/supabase'
 import type {
   CommunityVisibilityDb,
@@ -330,7 +331,76 @@ export function getMaterialPublicUrl(
   if (!filePath) return ''
   const client = getSupabaseClient()
   const { data } = client.storage.from(bucket).getPublicUrl(filePath)
-  return data.publicUrl
+  return isTrustedSupabaseStorageUrl(data.publicUrl) ? data.publicUrl : ''
+}
+
+const SIGNED_URL_TTL_SECONDS = 3600
+
+async function resolveSignedUrlForPath(
+  filePath: string,
+  bucket = env.storageBucket,
+): Promise<string> {
+  if (!filePath) return ''
+  const client = getSupabaseClient()
+  const { data, error } = await client.storage
+    .from(bucket)
+    .createSignedUrl(filePath, SIGNED_URL_TTL_SECONDS)
+
+  if (!error && data?.signedUrl && isTrustedSupabaseStorageUrl(data.signedUrl)) {
+    return data.signedUrl
+  }
+  return ''
+}
+
+async function attachSignedUrls(
+  items: StudyMaterialItem[],
+): Promise<StudyMaterialItem[]> {
+  if (items.length === 0) return items
+
+  const client = getSupabaseClient()
+  const pathsByBucket = new Map<string, string[]>()
+
+  for (const item of items) {
+    if (!item.filePath) continue
+    const list = pathsByBucket.get(item.storageBucket) ?? []
+    if (!list.includes(item.filePath)) {
+      list.push(item.filePath)
+      pathsByBucket.set(item.storageBucket, list)
+    }
+  }
+
+  const resolvedMap = new Map<string, string>()
+
+  await Promise.all(
+    Array.from(pathsByBucket.entries()).map(async ([bucket, paths]) => {
+      if (paths.length === 0) return
+      const { data, error } = await client.storage
+        .from(bucket)
+        .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS)
+
+      if (error || !data) return
+      for (const entry of data) {
+        if (
+          entry.path &&
+          entry.signedUrl &&
+          isTrustedSupabaseStorageUrl(entry.signedUrl)
+        ) {
+          resolvedMap.set(`${bucket}:${entry.path}`, entry.signedUrl)
+        }
+      }
+    }),
+  )
+
+  return items.map((item) => {
+    if (!item.filePath) {
+      return { ...item, publicUrl: '' }
+    }
+    const signed = resolvedMap.get(`${item.storageBucket}:${item.filePath}`) ?? ''
+    return {
+      ...item,
+      publicUrl: signed,
+    }
+  })
 }
 
 function mapResourceRow(row: ResourceQueryRow): StudyMaterialItem {
@@ -444,21 +514,26 @@ export async function fetchStudyMaterials(filters?: {
     throw new Error(formatSupabaseError(error, 'Failed to load study resources.'))
   }
 
-  return ((data ?? []) as unknown as ResourceQueryRow[]).map(mapResourceRow)
+  const items = ((data ?? []) as unknown as ResourceQueryRow[]).map(mapResourceRow)
+  return attachSignedUrls(items)
 }
 
 function sanitizeStorageFileName(fileName: string): string {
   const normalized = fileName.trim().replace(/\s+/g, '_')
-  const cleaned = normalized.replace(/[^a-zA-Z0-9._-]/g, '')
+  const cleaned = normalized.replace(/[^a-zA-Z0-9._-]/g, '').replace(/\.{2,}/g, '.')
   return cleaned || 'resource.pdf'
 }
 
 export function resolveAllowedMimeType(file: File): string {
-  if (ALLOWED_MATERIAL_MIME_TYPES.has(file.type)) {
-    return file.type
-  }
   const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
-  return EXTENSION_TO_MIME[ext] ?? ''
+  const mimeFromExt = EXTENSION_TO_MIME[ext] ?? ''
+  if (!mimeFromExt) {
+    return ''
+  }
+  if (file.type && file.type !== mimeFromExt) {
+    return ''
+  }
+  return ALLOWED_MATERIAL_MIME_TYPES.has(mimeFromExt) ? mimeFromExt : ''
 }
 
 export function validateUploadFile(
@@ -479,11 +554,31 @@ export function validateUploadFile(
   if (!mimeType || !ALLOWED_MATERIAL_MIME_TYPES.has(mimeType)) {
     return {
       valid: false,
-      error: 'Unsupported file type. Allowed formats: PDF, DOCX, PPTX, PNG, JPG.',
+      error: 'Unsupported or mismatched file type. Allowed formats: PDF, DOCX, PPTX, PNG, JPG.',
     }
   }
 
   return { valid: true, mimeType }
+}
+
+export async function validateUploadFileSignature(
+  file: File,
+): Promise<{ valid: true; mimeType: string } | { valid: false; error: string }> {
+  const syncResult = validateUploadFile(file)
+  if (!syncResult.valid) {
+    return syncResult
+  }
+
+  const validBytes = await verifyFileMagicBytes(file, syncResult.mimeType)
+  if (!validBytes) {
+    return {
+      valid: false,
+      error:
+        'File contents do not match its declared extension/MIME type. Upload an uncorrupted PDF, DOCX, PPTX, PNG, or JPG file.',
+    }
+  }
+
+  return syncResult
 }
 
 export interface UploadStudyMaterialInput {
@@ -505,14 +600,24 @@ export async function uploadStudyMaterial(
   input: UploadStudyMaterialInput,
 ): Promise<StudyMaterialItem> {
   const client = getSupabaseClient()
-  const validation = validateUploadFile(input.file)
+  const validation = await validateUploadFileSignature(input.file)
   if (!validation.valid) {
     throw new Error(validation.error)
   }
 
   const cleanedTitle = input.title.trim()
-  if (cleanedTitle.length < 3) {
-    throw new Error('Title must be at least 3 characters.')
+  if (cleanedTitle.length < 3 || cleanedTitle.length > 200) {
+    throw new Error('Title must be between 3 and 200 characters.')
+  }
+
+  const cleanedDescription = input.description?.trim() || null
+  if (cleanedDescription && cleanedDescription.length > 4000) {
+    throw new Error('Description must not exceed 4000 characters.')
+  }
+
+  const cleanedAcademicYear = input.academicYear?.trim() || null
+  if (cleanedAcademicYear && cleanedAcademicYear.length > 32) {
+    throw new Error('Academic year must not exceed 32 characters.')
   }
 
   const visibility = input.visibility ?? 'public'
@@ -559,8 +664,8 @@ export async function uploadStudyMaterial(
       category_id: input.categoryId,
       uploader_id: input.uploaderId,
       title: cleanedTitle,
-      description: input.description?.trim() || null,
-      academic_year: input.academicYear?.trim() || null,
+      description: cleanedDescription,
+      academic_year: cleanedAcademicYear,
       visibility,
     })
     .select('id')
@@ -639,7 +744,12 @@ export async function uploadStudyMaterial(
     )
   }
 
-  return mapResourceRow(fullRow as unknown as ResourceQueryRow)
+  const mapped = mapResourceRow(fullRow as unknown as ResourceQueryRow)
+  const signedUrl = await resolveSignedUrlForPath(
+    mapped.filePath,
+    mapped.storageBucket,
+  )
+  return { ...mapped, publicUrl: signedUrl }
 }
 
 export async function deleteStudyMaterial(
@@ -697,7 +807,12 @@ export async function updateResourceVisibility(
     )
   }
 
-  return mapResourceRow(data as unknown as ResourceQueryRow)
+  const mapped = mapResourceRow(data as unknown as ResourceQueryRow)
+  const signedUrl = await resolveSignedUrlForPath(
+    mapped.filePath,
+    mapped.storageBucket,
+  )
+  return { ...mapped, publicUrl: signedUrl }
 }
 
 export async function shareResourceToCommunity(
@@ -739,6 +854,10 @@ export async function unshareResourceFromCommunity(
 
 export async function incrementMaterialDownload(resourceId: string): Promise<void> {
   const client = getSupabaseClient()
+  const { data: sessionData } = await client.auth.getSession()
+  if (!sessionData.session) {
+    return
+  }
   const { error } = await client.rpc('increment_resource_download', {
     target_resource_id: resourceId,
   })
@@ -1015,8 +1134,12 @@ export async function createMaterialRequest(
 ): Promise<MaterialRequestItem> {
   const client = getSupabaseClient()
   const cleanedTitle = input.title.trim()
-  if (cleanedTitle.length < 3) {
-    throw new Error('Request title must be at least 3 characters.')
+  if (cleanedTitle.length < 3 || cleanedTitle.length > 200) {
+    throw new Error('Request title must be between 3 and 200 characters.')
+  }
+  const cleanedDetails = input.details?.trim() || null
+  if (cleanedDetails && cleanedDetails.length > 2000) {
+    throw new Error('Request details must not exceed 2000 characters.')
   }
 
   const { data, error } = await client
@@ -1029,7 +1152,7 @@ export async function createMaterialRequest(
       community_id: input.communityId || null,
       category_id: input.categoryId,
       title: cleanedTitle,
-      details: input.details?.trim() || null,
+      details: cleanedDetails,
     })
     .select(REQUEST_SELECT)
     .single()
@@ -1143,15 +1266,19 @@ export async function reportStudyMaterial(input: {
 }): Promise<void> {
   const client = getSupabaseClient()
   const cleanedReason = input.reason.trim()
-  if (cleanedReason.length < 4) {
-    throw new Error('Please provide a brief reason (at least 4 characters).')
+  if (cleanedReason.length < 4 || cleanedReason.length > 300) {
+    throw new Error('Report reason must be between 4 and 300 characters.')
+  }
+  const cleanedDetails = input.details?.trim() || null
+  if (cleanedDetails && cleanedDetails.length > 2000) {
+    throw new Error('Report details must not exceed 2000 characters.')
   }
 
   const { error } = await client.from('reports').insert({
     resource_id: input.resourceId,
     reporter_id: input.reporterId,
     reason: cleanedReason,
-    details: input.details?.trim() || null,
+    details: cleanedDetails,
   })
 
   if (error) {
