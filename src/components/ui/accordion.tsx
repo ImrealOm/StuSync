@@ -34,7 +34,7 @@ export function Accordion({ items, defaultOpenId, className }: AccordionProps) {
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => setOpenId((prev) => (prev === item.id ? null : item.id))}
-                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-start text-sm font-medium text-foreground transition-colors hover:bg-accent/50 sm:px-6 sm:text-base cursor-pointer"
+                className="flex min-h-13 w-full items-center justify-between gap-4 px-4 py-3.5 text-start text-sm font-medium text-foreground touch-manipulation transition-colors [@media(hover:hover)]:hover:bg-accent/50 active:bg-accent/60 sm:px-6 sm:py-4 sm:text-base cursor-pointer"
               >
                 <span>{item.question}</span>
                 <ChevronDown

@@ -32,7 +32,7 @@ export function DashboardCategoryPage({
         title={matchedCategory?.name ?? title}
         description={matchedCategory?.description ?? description}
         actions={
-          <Button asChild variant="accent">
+          <Button asChild variant="accent" className="w-full sm:w-auto">
             <Link to={uploadHref}>Upload {matchedCategory?.name ?? title}</Link>
           </Button>
         }
@@ -49,9 +49,13 @@ export function DashboardCategoryPage({
           </CardContent>
         </Card>
       ) : items.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {items.map((resource) => (
-            <ResourceCard key={resource.id} resource={resource} />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {items.map((resource, index) => (
+            <ResourceCard
+              key={resource.id}
+              resource={resource}
+              className={index >= 3 ? 'defer-card' : undefined}
+            />
           ))}
         </div>
       ) : (

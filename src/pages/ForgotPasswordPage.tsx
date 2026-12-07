@@ -123,7 +123,9 @@ export function ForgotPasswordPage() {
                 inputMode="email"
                 autoComplete="email"
                 autoCapitalize="none"
+                autoCorrect="off"
                 spellCheck={false}
+                enterKeyHint="done"
                 value={email}
                 onChange={(event) => {
                   const next = event.target.value
@@ -141,6 +143,7 @@ export function ForgotPasswordPage() {
               <Button
                 type="submit"
                 variant="accent"
+                size="lg"
                 className="w-full"
                 disabled={submitting || !isConfigured}
               >

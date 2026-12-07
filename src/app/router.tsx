@@ -1,30 +1,36 @@
+import { Suspense, type ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
-import { AppShell } from '@/components/layout'
-import { RequireAuth } from '@/features/auth'
-import { DashboardLayout } from '@/features/dashboard'
-import { AuthCallbackPage } from '@/pages/AuthCallbackPage'
-import { AuthPage } from '@/pages/AuthPage'
-import { CommunitiesPage } from '@/pages/CommunitiesPage'
 import {
+  AuthCallbackPage,
+  AuthPage,
+  CommunitiesPage,
   DashboardBookmarksPage,
   DashboardCategoryPage,
   DashboardCommunitiesPage,
   DashboardExplorePage,
   DashboardHomePage,
+  DashboardLayout,
   DashboardProfilePage,
   DashboardRequestsPage,
   DashboardSettingsPage,
   DashboardSubjectsPage,
   DashboardUploadPage,
   DashboardUploadsPage,
-} from '@/pages/dashboard'
-import { ExplorePage } from '@/pages/ExplorePage'
-import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
+  ExplorePage,
+  ForgotPasswordPage,
+  NotFoundPage,
+  OnboardingPage,
+  ResetPasswordPage,
+  RouteLoadingFallback,
+  UploadPage,
+} from '@/app/lazyRoutes'
+import { AppShell } from '@/components/layout'
+import { RequireAuth } from '@/features/auth'
 import { HomePage } from '@/pages/HomePage'
-import { NotFoundPage } from '@/pages/NotFoundPage'
-import { OnboardingPage } from '@/pages/OnboardingPage'
-import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
-import { UploadPage } from '@/pages/UploadPage'
+
+function withRouteSuspense(element: ReactNode) {
+  return <Suspense fallback={<RouteLoadingFallback />}>{element}</Suspense>
+}
 
 export const router = createBrowserRouter([
   {
@@ -37,155 +43,159 @@ export const router = createBrowserRouter([
       },
       {
         path: 'explore',
-        element: <ExplorePage />,
+        element: withRouteSuspense(<ExplorePage />),
       },
       {
         path: 'browse',
-        element: <ExplorePage />,
+        element: withRouteSuspense(<ExplorePage />),
       },
       {
         path: 'communities',
-        element: <CommunitiesPage />,
+        element: withRouteSuspense(<CommunitiesPage />),
       },
       {
         path: 'upload',
-        element: <UploadPage />,
+        element: withRouteSuspense(<UploadPage />),
       },
       {
         path: 'login',
-        element: <AuthPage mode="login" />,
+        element: withRouteSuspense(<AuthPage mode="login" />),
       },
       {
         path: 'get-started',
-        element: <AuthPage mode="signup" />,
+        element: withRouteSuspense(<AuthPage mode="signup" />),
       },
       {
         path: 'signup',
-        element: <AuthPage mode="signup" />,
+        element: withRouteSuspense(<AuthPage mode="signup" />),
       },
       {
         path: 'register',
-        element: <AuthPage mode="signup" />,
+        element: withRouteSuspense(<AuthPage mode="signup" />),
       },
       {
         path: 'auth',
-        element: <AuthPage mode="login" />,
+        element: withRouteSuspense(<AuthPage mode="login" />),
       },
       {
         path: 'forgot-password',
-        element: <ForgotPasswordPage />,
+        element: withRouteSuspense(<ForgotPasswordPage />),
       },
       {
         path: 'reset-password',
-        element: <ResetPasswordPage />,
+        element: withRouteSuspense(<ResetPasswordPage />),
       },
       {
         path: 'auth/callback',
-        element: <AuthCallbackPage />,
+        element: withRouteSuspense(<AuthCallbackPage />),
       },
       {
         path: 'auth/confirm',
-        element: <AuthCallbackPage />,
+        element: withRouteSuspense(<AuthCallbackPage />),
       },
       {
         path: 'onboarding',
-        element: (
+        element: withRouteSuspense(
           <RequireAuth requireCompletedProfile={false} redirectIfCompleted>
             <OnboardingPage />
-          </RequireAuth>
+          </RequireAuth>,
         ),
       },
       {
         path: '*',
-        element: <NotFoundPage />,
+        element: withRouteSuspense(<NotFoundPage />),
       },
     ],
   },
   {
     path: '/dashboard',
-    element: (
+    element: withRouteSuspense(
       <RequireAuth>
         <DashboardLayout />
-      </RequireAuth>
+      </RequireAuth>,
     ),
     children: [
       {
         index: true,
-        element: <DashboardHomePage />,
+        element: withRouteSuspense(<DashboardHomePage />),
       },
       {
         path: 'explore',
-        element: <DashboardExplorePage />,
+        element: withRouteSuspense(<DashboardExplorePage />),
       },
       {
         path: 'communities',
-        element: <DashboardCommunitiesPage />,
+        element: withRouteSuspense(<DashboardCommunitiesPage />),
       },
       {
         path: 'subjects',
-        element: <DashboardSubjectsPage />,
+        element: withRouteSuspense(<DashboardSubjectsPage />),
       },
       {
         path: 'pyqs',
-        element: (
+        element: withRouteSuspense(
           <DashboardCategoryPage
             categorySlug="pyqs"
             title="Previous Year Papers"
             description="Student-contributed PYQs and end-semester question banks across subjects."
-          />
+          />,
         ),
       },
       {
         path: 'assignments',
-        element: (
+        element: withRouteSuspense(
           <DashboardCategoryPage
             categorySlug="assignments"
             title="Assignments"
             description="Assignment sheets and worked peer reference solutions."
-          />
+          />,
         ),
       },
       {
         path: 'practicals',
-        element: (
+        element: withRouteSuspense(
           <DashboardCategoryPage
             categorySlug="practicals"
             title="Practicals"
             description="Practical lab manuals, observation templates, and viva preparation."
-          />
+          />,
         ),
       },
       {
         path: 'requests',
-        element: <DashboardRequestsPage />,
+        element: withRouteSuspense(<DashboardRequestsPage />),
       },
       {
         path: 'bookmarks',
-        element: <DashboardBookmarksPage />,
+        element: withRouteSuspense(<DashboardBookmarksPage />),
+      },
+      {
+        path: 'saved',
+        element: withRouteSuspense(<DashboardBookmarksPage />),
       },
       {
         path: 'uploads',
-        element: <DashboardUploadsPage />,
+        element: withRouteSuspense(<DashboardUploadsPage />),
       },
       {
         path: 'upload',
-        element: <DashboardUploadPage />,
+        element: withRouteSuspense(<DashboardUploadPage />),
       },
       {
         path: 'profile',
-        element: <DashboardProfilePage />,
+        element: withRouteSuspense(<DashboardProfilePage />),
       },
       {
         path: 'settings',
-        element: <DashboardSettingsPage />,
+        element: withRouteSuspense(<DashboardSettingsPage />),
       },
       {
         path: '*',
-        element: (
+        element: withRouteSuspense(
           <NotFoundPage
             homeTo="/dashboard"
             exploreTo="/dashboard/explore"
-          />
+          />,
         ),
       },
     ],

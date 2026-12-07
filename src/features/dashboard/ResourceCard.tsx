@@ -1,10 +1,12 @@
 import {
   Bookmark,
   Calendar,
+  Check,
   Download,
   Eye,
   FileText,
   Lock,
+  Share2,
   ThumbsUp,
   Trash2,
   User,
@@ -23,6 +25,7 @@ import {
 import { useAuth } from '@/features/auth'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
 import type { StudyMaterialItem } from '@/features/materials'
+import { shareStudyResource } from '@/lib/share'
 import { cn } from '@/lib/utils'
 
 export interface ResourceCardProps {
@@ -51,9 +54,27 @@ export function ResourceCard({
   } = useDashboard()
 
   const [deleting, setDeleting] = useState(false)
+  const [sharedCopied, setSharedCopied] = useState(false)
   const isBookmarked = bookmarkedIds.includes(resource.id)
   const isVoted = votedIds.includes(resource.id)
   const isOwner = user?.id === resource.uploaderId
+
+  const handleShare = async () => {
+    const params = new URLSearchParams()
+    if (resource.subjectId) params.set('subject', resource.subjectId)
+    if (resource.categorySlug) params.set('category', resource.categorySlug)
+    const shareUrl = `${window.location.origin}/explore?${params.toString()}`
+    const outcome = await shareStudyResource({
+      title: resource.title,
+      subjectCode: resource.subjectCode,
+      subjectName: resource.subjectName,
+      url: shareUrl,
+    })
+    if (outcome === 'copied') {
+      setSharedCopied(true)
+      window.setTimeout(() => setSharedCopied(false), 1800)
+    }
+  }
 
   const handleDelete = async () => {
     if (!isOwner || deleting) return
@@ -106,10 +127,10 @@ export function ResourceCard({
               }
               onClick={() => void toggleVote(resource)}
               className={cn(
-                'h-9 gap-1 rounded-xl border px-2.5 text-xs',
+                'min-h-11 gap-1.5 rounded-xl border px-3 text-xs sm:min-h-9 sm:px-2.5',
                 isVoted
                   ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
-                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',
+                  : 'border-transparent text-muted-foreground [@media(hover:hover)]:hover:border-border [@media(hover:hover)]:hover:text-foreground',
               )}
             >
               <ThumbsUp className="size-3.5" aria-hidden="true" />
@@ -127,10 +148,10 @@ export function ResourceCard({
               }
               onClick={() => void toggleBookmark(resource)}
               className={cn(
-                'size-9 rounded-xl border',
+                'size-11 rounded-xl border sm:size-9',
                 isBookmarked
                   ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
-                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',
+                  : 'border-transparent text-muted-foreground [@media(hover:hover)]:hover:border-border [@media(hover:hover)]:hover:text-foreground',
               )}
             >
               <Bookmark
@@ -138,10 +159,33 @@ export function ResourceCard({
                 aria-hidden="true"
               />
             </Button>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={
+                sharedCopied
+                  ? `Copied link for ${resource.title}`
+                  : `Share ${resource.title}`
+              }
+              onClick={() => void handleShare()}
+              className={cn(
+                'size-11 rounded-xl border sm:size-9',
+                sharedCopied
+                  ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
+                  : 'border-transparent text-muted-foreground [@media(hover:hover)]:hover:border-border [@media(hover:hover)]:hover:text-foreground',
+              )}
+            >
+              {sharedCopied ? (
+                <Check className="size-4" aria-hidden="true" />
+              ) : (
+                <Share2 className="size-4" aria-hidden="true" />
+              )}
+            </Button>
           </div>
         </div>
 
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <CardTitle as="h3" className="text-base leading-snug">
             {resource.title}
           </CardTitle>
@@ -188,7 +232,7 @@ export function ResourceCard({
         </div>
       </CardContent>
 
-      <CardFooter className="flex items-center gap-2 border-t border-border px-5 py-3.5">
+      <CardFooter className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3.5 sm:flex-nowrap sm:px-5">
         <Button
           variant="outline"
           size="sm"

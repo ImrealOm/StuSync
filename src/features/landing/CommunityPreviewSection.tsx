@@ -93,9 +93,9 @@ export function CommunityPreviewSection() {
   return (
     <section
       aria-labelledby="preview-heading"
-      className="border-b border-border py-16 sm:py-20"
+      className="defer-section border-b border-border py-12 sm:py-16 lg:py-20"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8">
         <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="max-w-2xl space-y-3">
             <Badge variant="outline">Academic Community Preview</Badge>
@@ -145,10 +145,10 @@ export function CommunityPreviewSection() {
                     type="button"
                     onClick={() => setSelectedUnit('ALL')}
                     className={cn(
-                      'flex items-center justify-between rounded-xl border px-3 py-2 text-start text-sm transition-colors cursor-pointer',
+                      'flex min-h-11 items-center justify-between rounded-xl border px-3 py-2 text-start text-sm touch-manipulation transition-colors cursor-pointer',
                       selectedUnit === 'ALL'
                         ? 'border-brand-accent-border bg-brand-accent-subtle font-medium text-brand-accent-text'
-                        : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                        : 'border-border bg-background text-muted-foreground [@media(hover:hover)]:hover:text-foreground',
                     )}
                   >
                     <span className="inline-flex items-center gap-2">
@@ -162,10 +162,10 @@ export function CommunityPreviewSection() {
                       type="button"
                       onClick={() => setSelectedUnit(unit.label)}
                       className={cn(
-                        'flex items-center justify-between rounded-xl border px-3 py-2 text-start text-sm transition-colors cursor-pointer',
+                        'flex min-h-11 items-center justify-between rounded-xl border px-3 py-2 text-start text-sm touch-manipulation transition-colors cursor-pointer',
                         selectedUnit === unit.label
                           ? 'border-brand-accent-border bg-brand-accent-subtle font-medium text-brand-accent-text'
-                          : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                          : 'border-border bg-background text-muted-foreground [@media(hover:hover)]:hover:text-foreground',
                       )}
                     >
                       <span className="truncate">{unit.label}</span>
@@ -216,7 +216,7 @@ export function CommunityPreviewSection() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by category">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
                 {PREVIEW_CATEGORIES.map((category) => {
                   const active = selectedCategory === category
                   return (
@@ -226,10 +226,10 @@ export function CommunityPreviewSection() {
                       aria-pressed={active}
                       onClick={() => setSelectedCategory(category)}
                       className={cn(
-                        'rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
+                        'inline-flex min-h-11 items-center rounded-full border px-3.5 py-1.5 text-xs font-medium touch-manipulation transition-colors cursor-pointer sm:min-h-9 sm:px-3 sm:py-1',
                         active
                           ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
-                          : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                          : 'border-border bg-background text-muted-foreground [@media(hover:hover)]:hover:text-foreground active:bg-accent',
                       )}
                     >
                       {category}

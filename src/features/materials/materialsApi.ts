@@ -581,6 +581,11 @@ export async function validateUploadFileSignature(
   return syncResult
 }
 
+export interface UploadProgressInfo {
+  percent: number
+  label: string
+}
+
 export interface UploadStudyMaterialInput {
   uploaderId: string
   curriculumSubjectId: string
@@ -594,12 +599,14 @@ export interface UploadStudyMaterialInput {
   file: File
   fulfillRequestId?: string
   fulfillMessage?: string
+  onProgress?: (progress: UploadProgressInfo) => void
 }
 
 export async function uploadStudyMaterial(
   input: UploadStudyMaterialInput,
 ): Promise<StudyMaterialItem> {
   const client = getSupabaseClient()
+  input.onProgress?.({ percent: 15, label: 'Verifying file type and signature...' })
   const validation = await validateUploadFileSignature(input.file)
   if (!validation.valid) {
     throw new Error(validation.error)
@@ -639,6 +646,7 @@ export async function uploadStudyMaterial(
   // First path segment must match auth.uid() to satisfy storage.objects RLS policy
   const filePath = `${input.uploaderId}/${input.curriculumSubjectId}/${objectId}_${safeName}`
 
+  input.onProgress?.({ percent: 38, label: 'Uploading file to Supabase Storage...' })
   const { error: uploadError } = await client.storage
     .from(env.storageBucket)
     .upload(filePath, input.file, {
@@ -656,6 +664,7 @@ export async function uploadStudyMaterial(
     await client.storage.from(env.storageBucket).remove([filePath])
   }
 
+  input.onProgress?.({ percent: 68, label: 'Saving resource metadata...' })
   const { data: insertedResource, error: resourceError } = await client
     .from('resources')
     .insert({
@@ -683,6 +692,7 @@ export async function uploadStudyMaterial(
     await rollbackStorage()
   }
 
+  input.onProgress?.({ percent: 84, label: 'Linking file & communities...' })
   const { error: fileRecordError } = await client.from('resource_files').insert({
     resource_id: insertedResource.id,
     uploader_id: input.uploaderId,
@@ -749,6 +759,7 @@ export async function uploadStudyMaterial(
     mapped.filePath,
     mapped.storageBucket,
   )
+  input.onProgress?.({ percent: 100, label: 'Upload complete!' })
   return { ...mapped, publicUrl: signedUrl }
 }
 

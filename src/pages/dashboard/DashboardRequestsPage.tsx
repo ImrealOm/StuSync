@@ -17,6 +17,7 @@ import {
   CardHeader,
   CardTitle,
   InputField,
+  Select,
 } from '@/components/ui'
 import { useAuth } from '@/features/auth'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
@@ -162,68 +163,65 @@ export function DashboardRequestsPage() {
                 required
               />
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex min-w-0 flex-col gap-1.5">
                   <label
                     htmlFor="req-subject"
                     className="text-sm font-medium text-foreground"
                   >
                     Subject
                   </label>
-                  <select
+                  <Select
                     id="req-subject"
                     value={activeSubjectId}
                     onChange={(event) => {
                       setSelectedSubjectId(event.target.value)
                       setSelectedUnitId('')
                     }}
-                    className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                   >
                     {catalog.subjects.map((sub) => (
                       <option key={sub.id} value={sub.id}>
                         {sub.code} · {sub.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
+                <div className="flex min-w-0 flex-col gap-1.5">
                   <label
                     htmlFor="req-category"
                     className="text-sm font-medium text-foreground"
                   >
                     Category
                   </label>
-                  <select
+                  <Select
                     id="req-category"
                     value={activeCategoryId}
                     onChange={(event) =>
                       setSelectedCategoryId(event.target.value)
                     }
-                    className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                   >
                     {catalog.resourceCategories.map((cat) => (
                       <option key={cat.id} value={cat.id}>
                         {cat.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex min-w-0 flex-col gap-1.5">
                   <label
                     htmlFor="req-unit"
                     className="text-sm font-medium text-foreground"
                   >
                     Specific unit (optional)
                   </label>
-                  <select
+                  <Select
                     id="req-unit"
                     value={selectedUnitId}
                     onChange={(event) => setSelectedUnitId(event.target.value)}
-                    className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                   >
                     <option value="">Any unit / full subject</option>
                     {availableUnits.map((u) => (
@@ -231,23 +229,22 @@ export function DashboardRequestsPage() {
                         Unit {u.unitNumber} · {u.title}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
+                <div className="flex min-w-0 flex-col gap-1.5">
                   <label
                     htmlFor="req-community"
                     className="text-sm font-medium text-foreground"
                   >
                     Target community (optional)
                   </label>
-                  <select
+                  <Select
                     id="req-community"
                     value={selectedCommunityId}
                     onChange={(event) =>
                       setSelectedCommunityId(event.target.value)
                     }
-                    className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                   >
                     <option value="">All campus</option>
                     {catalog.communities.map((c) => (
@@ -255,7 +252,7 @@ export function DashboardRequestsPage() {
                         {c.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
 
@@ -301,11 +298,11 @@ export function DashboardRequestsPage() {
               </CardContent>
             </Card>
           ) : requests.length > 0 ? (
-            requests.map((req) => {
+            requests.map((req, index) => {
               const isOwner = req.requesterId === user?.id
               return (
-                <Card key={req.id}>
-                  <CardContent className="space-y-4 p-5">
+                <Card key={req.id} className={index >= 4 ? 'defer-card' : undefined}>
+                  <CardContent className="space-y-4 p-4 sm:p-5">
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">

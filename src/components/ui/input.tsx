@@ -9,8 +9,8 @@ export function Input({ className, type = 'text', ...props }: InputProps) {
     <input
       type={type}
       className={cn(
-        'flex min-h-11 w-full rounded-xl border border-input bg-background px-3.5 py-2 text-base text-foreground placeholder:text-muted-foreground transition-colors sm:text-sm',
-        'hover:border-foreground/45 focus-visible:border-ring aria-[invalid=true]:border-destructive',
+        'flex min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3.5 py-2 text-base text-foreground placeholder:text-muted-foreground transition-colors sm:text-sm',
+        '[@media(hover:hover)]:hover:border-foreground/45 focus-visible:border-ring aria-[invalid=true]:border-destructive',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
@@ -80,7 +80,7 @@ export function InputField({
           required={required}
           aria-invalid={error ? 'true' : 'false'}
           aria-describedby={describedBy}
-          className={cn(canTogglePassword && 'pe-11', className)}
+          className={cn(canTogglePassword && 'pe-12', className)}
           {...props}
         />
 
@@ -90,7 +90,7 @@ export function InputField({
             aria-pressed={revealed}
             aria-label={revealed ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
             onClick={() => setRevealed((prev) => !prev)}
-            className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring absolute inset-y-0 end-1 my-auto cursor-pointer"
+            className="inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground touch-manipulation transition-colors [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:text-foreground active:bg-accent focus-visible:outline-2 focus-visible:outline-ring absolute inset-y-0 end-0 my-auto cursor-pointer sm:size-9 sm:end-1"
           >
             {revealed ? (
               <EyeOff className="size-4" aria-hidden="true" />

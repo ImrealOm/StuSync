@@ -13,9 +13,14 @@ import {
   User,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { BrandLogo, ThemeToggle } from '@/components/layout'
+import {
+  BrandLogo,
+  MobileBottomNav,
+  ThemeToggle,
+  type MobileNavItem,
+} from '@/components/layout'
 import { Badge, Button, Input } from '@/components/ui'
 import { useAuth } from '@/features/auth'
 import { DashboardProvider } from '@/features/dashboard/DashboardContext'
@@ -108,6 +113,18 @@ function DashboardShellInner() {
   const roleLabel = profile?.role
     ? profile.role.charAt(0).toUpperCase() + profile.role.slice(1)
     : 'Student'
+
+  const mobileBottomItems = useMemo<readonly MobileNavItem[]>(
+    () =>
+      MOBILE_NAV_ITEMS.map((item) => ({
+        label: item.label,
+        to: item.to,
+        icon: item.icon,
+        end: item.to === '/dashboard',
+        emphasis: item.to === '/dashboard/upload',
+      })),
+    [],
+  )
 
   const recentNotifications =
     notifications.length > 0
@@ -213,14 +230,14 @@ function DashboardShellInner() {
         <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-md">
           <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
             {/* Tablet / Mobile Menu Drawer Trigger + Brand on < lg */}
-            <div className="flex items-center gap-2 lg:hidden">
+            <div className="flex min-w-0 items-center gap-2 lg:hidden">
               <button
                 type="button"
                 popoverTarget="tablet-sidebar-popover"
                 popoverTargetAction="toggle"
                 aria-controls="tablet-sidebar-popover"
                 aria-label="Open workspace sections menu"
-                className="inline-flex size-10 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-accent cursor-pointer"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground touch-manipulation transition-colors [@media(hover:hover)]:hover:bg-accent active:bg-accent cursor-pointer sm:size-10"
               >
                 <Menu className="size-4" aria-hidden="true" />
               </button>
@@ -229,7 +246,7 @@ function DashboardShellInner() {
                 id="tablet-sidebar-popover"
                 ref={drawerRef}
                 popover="auto"
-                className="workspace-drawer overflow-y-auto border-e border-border bg-card p-4 text-card-foreground shadow-2xl"
+                className="workspace-drawer flex flex-col overflow-y-auto border-e border-border bg-card p-4 text-card-foreground shadow-2xl"
               >
                 <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
                   <BrandLogo />
@@ -238,7 +255,7 @@ function DashboardShellInner() {
                     popoverTarget="tablet-sidebar-popover"
                     popoverTargetAction="hide"
                     aria-label="Close workspace sections menu"
-                    className="inline-flex size-9 items-center justify-center rounded-xl border border-border bg-background text-foreground hover:bg-accent cursor-pointer"
+                    className="inline-flex size-11 items-center justify-center rounded-xl border border-border bg-background text-foreground touch-manipulation transition-colors [@media(hover:hover)]:hover:bg-accent active:bg-accent cursor-pointer sm:size-9"
                   >
                     <X className="size-4" aria-hidden="true" />
                   </button>
@@ -253,7 +270,7 @@ function DashboardShellInner() {
                   </p>
                 </div>
 
-                <nav aria-label="Workspace menu">
+                <nav aria-label="Workspace menu" className="flex-1">
                   <ul className="space-y-1">
                     {DESKTOP_SIDEBAR_ITEMS.map((item) => {
                       const Icon = item.icon
@@ -265,10 +282,10 @@ function DashboardShellInner() {
                             onClick={() => hidePopoverSafe(drawerRef.current)}
                             className={({ isActive }) =>
                               cn(
-                                'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+                                'flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium touch-manipulation transition-colors',
                                 isActive
                                   ? 'border border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text font-semibold'
-                                  : 'border border-transparent text-muted-foreground hover:bg-accent hover:text-foreground',
+                                  : 'border border-transparent text-muted-foreground [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:text-foreground active:bg-accent',
                               )
                             }
                           >
@@ -280,9 +297,31 @@ function DashboardShellInner() {
                     })}
                   </ul>
                 </nav>
+
+                <div className="mt-4 space-y-2 border-t border-border pt-3">
+                  <Link
+                    to="/"
+                    onClick={() => hidePopoverSafe(drawerRef.current)}
+                    className="flex min-h-11 items-center justify-between rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground transition-colors [@media(hover:hover)]:hover:text-foreground active:bg-accent"
+                  >
+                    <span>Public Landing Page</span>
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hidePopoverSafe(drawerRef.current)
+                      void handleSignOut()
+                    }}
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-border bg-background px-3 py-2 text-start text-xs font-medium text-muted-foreground touch-manipulation transition-colors [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:text-foreground active:bg-accent cursor-pointer"
+                  >
+                    <LogOut className="size-4 shrink-0" aria-hidden="true" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
               </div>
 
-              <BrandLogo className="sm:flex" />
+              <BrandLogo compactOnTiny className="flex" />
             </div>
 
             {/* Global Search Bar */}
@@ -328,7 +367,7 @@ function DashboardShellInner() {
                   popoverTargetAction="toggle"
                   aria-controls="workspace-notifications"
                   aria-label="Recent campus activity"
-                  className="relative inline-flex size-10 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-accent cursor-pointer"
+                  className="relative inline-flex size-11 items-center justify-center rounded-xl border border-border bg-card text-foreground touch-manipulation transition-colors [@media(hover:hover)]:hover:bg-accent active:bg-accent cursor-pointer sm:size-10"
                 >
                   <Bell className="size-4" aria-hidden="true" />
                   {unreadNotificationsCount > 0 || openRequestsCount > 0 ? (
@@ -354,7 +393,7 @@ function DashboardShellInner() {
                         <button
                           type="button"
                           onClick={() => void markAllAsRead()}
-                          className="text-[11px] font-medium text-brand-accent-text hover:underline cursor-pointer"
+                          className="inline-flex min-h-11 items-center px-1.5 text-[11px] font-medium text-brand-accent-text [@media(hover:hover)]:hover:underline cursor-pointer sm:min-h-7"
                         >
                           Mark all read
                         </button>
@@ -417,7 +456,7 @@ function DashboardShellInner() {
                   popoverTargetAction="toggle"
                   aria-controls="workspace-profile-menu"
                   aria-label="Student profile menu"
-                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-accent cursor-pointer"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-2 py-1.5 text-sm font-medium text-foreground touch-manipulation transition-colors [@media(hover:hover)]:hover:bg-accent active:bg-accent cursor-pointer sm:min-h-10 sm:px-2.5"
                 >
                   <span className="flex size-7 items-center justify-center rounded-lg bg-brand-accent text-xs font-bold text-brand-accent-foreground">
                     {initials}
@@ -425,7 +464,7 @@ function DashboardShellInner() {
                   <span className="hidden max-w-28 truncate text-xs font-medium xl:inline">
                     {displayName}
                   </span>
-                  <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <ChevronDown className="hidden size-3.5 text-muted-foreground sm:block" aria-hidden="true" />
                 </button>
 
                 <div
@@ -452,7 +491,7 @@ function DashboardShellInner() {
                     <Link
                       to="/dashboard/profile"
                       onClick={() => hidePopoverSafe(profilePopoverRef.current)}
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground hover:bg-accent"
+                      className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground [@media(hover:hover)]:hover:bg-accent active:bg-accent sm:min-h-9"
                     >
                       <User className="size-4 text-muted-foreground" aria-hidden="true" />
                       <span>Profile</span>
@@ -460,7 +499,7 @@ function DashboardShellInner() {
                     <Link
                       to="/dashboard/settings"
                       onClick={() => hidePopoverSafe(profilePopoverRef.current)}
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground hover:bg-accent"
+                      className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground [@media(hover:hover)]:hover:bg-accent active:bg-accent sm:min-h-9"
                     >
                       <Settings className="size-4 text-muted-foreground" aria-hidden="true" />
                       <span>Settings</span>
@@ -468,7 +507,7 @@ function DashboardShellInner() {
                     <button
                       type="button"
                       onClick={() => void handleSignOut()}
-                      className="flex w-full items-center gap-2.5 rounded-lg border-t border-border px-3 py-2 text-start text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                      className="flex min-h-11 w-full items-center gap-2.5 rounded-lg border-t border-border px-3 py-2 text-start text-xs font-medium text-muted-foreground [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:text-foreground active:bg-accent cursor-pointer sm:min-h-9"
                     >
                       <LogOut className="size-4" aria-hidden="true" />
                       <span>Sign Out</span>
@@ -493,10 +532,12 @@ function DashboardShellInner() {
                 <Input
                   id="mobile-workspace-search"
                   type="search"
+                  inputMode="search"
+                  enterKeyHint="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   placeholder="Search notes, PYQs, or subjects..."
-                  className="min-h-10 ps-10"
+                  className="min-h-11 ps-10"
                 />
               </form>
             </search>
@@ -542,9 +583,9 @@ function DashboardShellInner() {
                 type="button"
                 onClick={dismissNotice}
                 aria-label="Dismiss status notice"
-                className="rounded-md p-0.5 hover:bg-background/30 cursor-pointer"
+                className="-me-2 -my-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-background/30 cursor-pointer sm:m-0 sm:size-8"
               >
-                <X className="size-3.5" aria-hidden="true" />
+                <X className="size-4 sm:size-3.5" aria-hidden="true" />
               </button>
             </div>
           ) : null}
@@ -553,40 +594,14 @@ function DashboardShellInner() {
         {/* Main Workspace Content */}
         <main
           id="dashboard-main"
-          className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 md:pb-10"
+          className="has-mobile-bottom-nav mx-auto w-full max-w-7xl flex-1 px-3.5 py-5 sm:px-6 md:py-6 md:pb-10"
         >
           <Outlet />
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar (5 exact items) */}
-      <nav
-        aria-label="Workspace mobile"
-        className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur-md md:hidden"
-      >
-        <ul className="grid grid-cols-5">
-          {MOBILE_NAV_ITEMS.map((item) => {
-            const Icon = item.icon
-            return (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  end={item.to === '/dashboard'}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors',
-                      isActive ? 'text-brand-accent-text font-semibold' : 'text-muted-foreground',
-                    )
-                  }
-                >
-                  <Icon className="size-4" aria-hidden="true" />
-                  <span>{item.label}</span>
-                </NavLink>
-              </li>
-            )
-          })}
-        </ul>
-      </nav>
+      {/* Mobile Bottom Navigation Bar (Home, Explore, Upload, Saved, Profile) */}
+      <MobileBottomNav items={mobileBottomItems} ariaLabel="Workspace mobile" />
 
       {/* Shared Modal Preview Dialog */}
       <ResourcePreviewDialog />

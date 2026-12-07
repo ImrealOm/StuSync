@@ -31,18 +31,23 @@ export function PageContainer({
   }, [documentTitle, title])
 
   return (
-    <div className={cn('mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8', className)}>
-      <div className="mb-8 flex flex-col justify-between gap-4 border-b border-border pb-6 sm:flex-row sm:items-end">
-        <div className="space-y-2">
+    <div
+      className={cn(
+        'mx-auto w-full max-w-6xl px-3.5 py-6 sm:px-6 sm:py-8 lg:px-8',
+        className,
+      )}
+    >
+      <div className="mb-6 flex flex-col justify-between gap-4 border-b border-border pb-5 sm:mb-8 sm:flex-row sm:items-end sm:pb-6">
+        <div className="min-w-0 space-y-2">
           {eyebrow ? (
-            <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+            <p className="text-xs font-semibold tracking-wider text-brand-accent-text uppercase">
               {eyebrow}
             </p>
           ) : null}
           <h1
             id="page-title"
             tabIndex={-1}
-            className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl focus:outline-none"
+            className="text-[clamp(1.5rem,1.25rem+1.2vw,2rem)] font-bold leading-tight tracking-tight text-foreground focus:outline-none"
           >
             {title}
           </h1>
@@ -52,7 +57,11 @@ export function PageContainer({
             </p>
           ) : null}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-3">{actions}</div> : null}
+        {actions ? (
+          <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto sm:gap-3">
+            {actions}
+          </div>
+        ) : null}
       </div>
 
       {children}

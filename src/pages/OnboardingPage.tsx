@@ -22,6 +22,7 @@ import {
   CardHeader,
   CardTitle,
   InputField,
+  Select,
 } from '@/components/ui'
 import { useAuth } from '@/features/auth'
 import {
@@ -368,7 +369,31 @@ export function OnboardingPage() {
     >
       <div className="mx-auto max-w-2xl space-y-6">
         <nav aria-label="Onboarding progress">
-          <ol className="grid grid-cols-5 gap-2">
+          <div className="space-y-2 sm:hidden">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-mono font-semibold text-brand-accent-text">
+                Step {step} of {STEPS.length}
+              </span>
+              <span className="font-medium text-foreground">
+                {STEPS[step - 1].label}
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-1.5" aria-hidden="true">
+              {STEPS.map((item) => (
+                <span
+                  key={item.number}
+                  className={cn(
+                    'h-2 rounded-full transition-colors',
+                    item.number <= step
+                      ? 'bg-brand-accent'
+                      : 'bg-border',
+                  )}
+                />
+              ))}
+            </div>
+          </div>
+
+          <ol className="hidden grid-cols-5 gap-2 sm:grid">
             {STEPS.map((item) => {
               const isDone = item.number < step
               const isCurrent = item.number === step
@@ -498,7 +523,7 @@ export function OnboardingPage() {
                     >
                       College or University
                     </label>
-                    <select
+                    <Select
                       id="onboarding-college"
                       value={activeCollegeId}
                       onChange={(e) => {
@@ -507,7 +532,6 @@ export function OnboardingPage() {
                         setBranchId('')
                         setSemesterId('')
                       }}
-                      className="min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                     >
                       {catalog.colleges.length === 0 ? (
                         <option value="">No colleges available</option>
@@ -520,7 +544,7 @@ export function OnboardingPage() {
                           </option>
                         ))
                       )}
-                    </select>
+                    </Select>
                   </div>
                 ) : null}
 
@@ -532,7 +556,7 @@ export function OnboardingPage() {
                     >
                       Degree Course
                     </label>
-                    <select
+                    <Select
                       id="onboarding-course"
                       value={activeCourseId}
                       onChange={(e) => {
@@ -540,7 +564,6 @@ export function OnboardingPage() {
                         setBranchId('')
                         setSemesterId('')
                       }}
-                      className="min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                     >
                       {availableCourses.length === 0 ? (
                         <option value="">
@@ -554,7 +577,7 @@ export function OnboardingPage() {
                           </option>
                         ))
                       )}
-                    </select>
+                    </Select>
                   </div>
                 ) : null}
 
@@ -566,14 +589,13 @@ export function OnboardingPage() {
                     >
                       Academic Branch / Department
                     </label>
-                    <select
+                    <Select
                       id="onboarding-branch"
                       value={activeBranchId}
                       onChange={(e) => {
                         setBranchId(e.target.value)
                         setSemesterId('')
                       }}
-                      className="min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                     >
                       {availableBranches.length === 0 ? (
                         <option value="">
@@ -586,7 +608,7 @@ export function OnboardingPage() {
                           </option>
                         ))
                       )}
-                    </select>
+                    </Select>
                   </div>
                 ) : null}
 
@@ -599,26 +621,24 @@ export function OnboardingPage() {
                       Current Semester
                     </label>
                     {availableSemesters.length > 0 ? (
-                      <select
+                      <Select
                         id="onboarding-semester"
                         value={activeSemester?.id ?? ''}
                         onChange={(e) => setSemesterId(e.target.value)}
-                        className="min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                       >
                         {availableSemesters.map((s) => (
                           <option key={s.id} value={s.id}>
                             {s.label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     ) : (
-                      <select
+                      <Select
                         id="onboarding-semester"
                         value={String(resolvedSemesterNumber)}
                         onChange={(e) =>
                           setSemesterNumberOverride(Number(e.target.value))
                         }
-                        className="min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                       >
                         {Array.from(
                           { length: selectedCourse?.durationSemesters ?? 8 },
@@ -628,7 +648,7 @@ export function OnboardingPage() {
                             Semester {num}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     )}
                   </div>
                 ) : null}
@@ -689,6 +709,7 @@ export function OnboardingPage() {
                         label="Graduation year (optional)"
                         name="graduation_year"
                         type="number"
+                        inputMode="numeric"
                         min={2000}
                         max={2100}
                         placeholder="e.g., 2029"
@@ -705,17 +726,23 @@ export function OnboardingPage() {
                       onChange={(e) => setBio(e.target.value)}
                     />
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                    <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                       <Button
                         type="button"
                         variant="outline"
                         onClick={() => goToStep(4)}
+                        className="w-full sm:w-auto"
                       >
                         <ArrowLeft className="size-4" aria-hidden="true" />
                         <span>Back</span>
                       </Button>
 
-                      <Button type="submit" variant="accent" disabled={saving}>
+                      <Button
+                        type="submit"
+                        variant="accent"
+                        disabled={saving}
+                        className="w-full sm:w-auto"
+                      >
                         {saving ? (
                           <>
                             <Loader2
@@ -736,7 +763,7 @@ export function OnboardingPage() {
                       <button
                         type="button"
                         onClick={() => setShowRequestForm((v) => !v)}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-accent-text hover:underline cursor-pointer"
+                        className="inline-flex min-h-11 items-center gap-1.5 text-start text-xs font-medium text-brand-accent-text [@media(hover:hover)]:hover:underline cursor-pointer sm:min-h-8"
                       >
                         <PlusCircle className="size-3.5" aria-hidden="true" />
                         <span>
@@ -805,12 +832,13 @@ export function OnboardingPage() {
                       </form>
                     ) : null}
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                    <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                       <Button
                         type="button"
                         variant="outline"
                         disabled={step === 1}
                         onClick={() => goToStep((step - 1) as StepNumber)}
+                        className="w-full sm:w-auto"
                       >
                         <ArrowLeft className="size-4" aria-hidden="true" />
                         <span>Previous</span>
@@ -820,6 +848,7 @@ export function OnboardingPage() {
                         type="button"
                         variant="accent"
                         onClick={handleNextStep}
+                        className="w-full sm:w-auto"
                       >
                         <span>Next Step</span>
                         <ArrowRight className="size-4" aria-hidden="true" />

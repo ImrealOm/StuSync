@@ -21,3 +21,5 @@ export {
   type MouseSpotlightProps,
   type SpotlightOverlayProps,
 } from '@/components/ui/mouse-spotlight'
+export { Select, type SelectProps } from '@/components/ui/select'
+export { Textarea, type TextareaProps } from '@/components/ui/textarea'

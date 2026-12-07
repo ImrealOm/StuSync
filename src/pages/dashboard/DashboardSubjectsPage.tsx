@@ -77,15 +77,15 @@ export function DashboardSubjectsPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3">
           <button
             type="button"
             onClick={() => selectSubject('ALL')}
             className={cn(
-              'flex items-center justify-between rounded-xl border p-4 text-start transition-colors cursor-pointer',
+              'flex min-h-14 items-center justify-between rounded-xl border p-4 text-start touch-manipulation transition-colors cursor-pointer',
               selectedCode === 'ALL'
                 ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
-                : 'border-border bg-card text-foreground hover:border-foreground/30',
+                : 'border-border bg-card text-foreground [@media(hover:hover)]:hover:border-foreground/30 active:bg-accent/40',
             )}
           >
             <div>
@@ -112,10 +112,10 @@ export function DashboardSubjectsPage() {
                 type="button"
                 onClick={() => selectSubject(subject.code)}
                 className={cn(
-                  'flex flex-col justify-between gap-2 rounded-xl border p-4 text-start transition-colors cursor-pointer',
+                  'flex min-h-14 flex-col justify-between gap-2 rounded-xl border p-4 text-start touch-manipulation transition-colors cursor-pointer',
                   active
                     ? 'border-brand-accent-border bg-brand-accent-subtle'
-                    : 'border-border bg-card hover:border-foreground/30',
+                    : 'border-border bg-card [@media(hover:hover)]:hover:border-foreground/30 active:bg-accent/40',
                 )}
               >
                 <div className="flex w-full items-center justify-between gap-2">
@@ -158,9 +158,13 @@ export function DashboardSubjectsPage() {
       )}
 
       {visibleMaterials.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visibleMaterials.map((resource) => (
-            <ResourceCard key={resource.id} resource={resource} />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {visibleMaterials.map((resource, index) => (
+            <ResourceCard
+              key={resource.id}
+              resource={resource}
+              className={index >= 3 ? 'defer-card' : undefined}
+            />
           ))}
         </div>
       ) : (

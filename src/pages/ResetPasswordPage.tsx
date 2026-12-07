@@ -259,6 +259,7 @@ export function ResetPasswordPage() {
                 <Button
                   type="submit"
                   variant="accent"
+                  size="lg"
                   className="w-full"
                   disabled={submitting}
                 >

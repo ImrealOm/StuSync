@@ -193,13 +193,13 @@ export function DashboardHomePage() {
         }
         actions={
           <>
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="w-full sm:w-auto">
               <Link to="/dashboard/explore">
                 <Compass className="size-4" aria-hidden="true" />
                 Explore Resources
               </Link>
             </Button>
-            <Button asChild variant="accent">
+            <Button asChild variant="accent" className="w-full sm:w-auto">
               <Link to="/dashboard/upload">
                 <UploadCloud className="size-4" aria-hidden="true" />
                 Upload Resource
@@ -260,10 +260,10 @@ export function DashboardHomePage() {
               </div>
             </dl>
 
-            <div className="flex items-center justify-between pt-1 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
               <Link
                 to="/dashboard/profile"
-                className="font-medium text-brand-accent-text hover:underline"
+                className="inline-flex min-h-11 items-center font-medium text-brand-accent-text [@media(hover:hover)]:hover:underline sm:min-h-0"
               >
                 {profile?.collegeId
                   ? 'Edit academic profile →'
@@ -271,7 +271,7 @@ export function DashboardHomePage() {
               </Link>
               <Link
                 to="/dashboard/communities"
-                className="text-muted-foreground hover:text-foreground"
+                className="inline-flex min-h-11 items-center text-muted-foreground [@media(hover:hover)]:hover:text-foreground sm:min-h-0"
               >
                 My Communities
               </Link>
@@ -292,7 +292,7 @@ export function DashboardHomePage() {
               practicals.
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2">
+          <CardContent className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
             {quickCategories.map((item) => {
               const Icon = item.icon
               const count = materials.filter(
@@ -302,7 +302,7 @@ export function DashboardHomePage() {
                 <Link
                   key={item.id}
                   to={item.to}
-                  className="group relative isolate overflow-hidden flex items-start justify-between gap-3 rounded-xl border border-border bg-background p-4 transition-colors hover:border-foreground/30 hover:bg-accent/40"
+                  className="group relative isolate overflow-hidden flex min-h-11 items-start justify-between gap-3 rounded-xl border border-border bg-background p-3.5 transition-colors [@media(hover:hover)]:hover:border-foreground/30 [@media(hover:hover)]:hover:bg-accent/40 active:bg-accent/50 sm:p-4"
                 >
                   <SpotlightOverlay radius={155} />
                   <div className="flex items-start gap-3">
@@ -370,7 +370,7 @@ export function DashboardHomePage() {
             </CardContent>
           </Card>
         ) : activeSubjects.length > 0 ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {activeSubjects.map((subject) => {
               const count = materials.filter(
                 (r) => r.subjectId === subject.subjectId,
@@ -379,7 +379,7 @@ export function DashboardHomePage() {
                 <Link
                   key={subject.id}
                   to={`/dashboard/subjects?code=${subject.code}`}
-                  className="relative isolate overflow-hidden flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/30"
+                  className="relative isolate overflow-hidden flex min-h-11 flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 transition-colors [@media(hover:hover)]:hover:border-foreground/30 active:bg-accent/40"
                 >
                   <SpotlightOverlay radius={155} />
                   <div className="space-y-1.5">
@@ -447,9 +447,13 @@ export function DashboardHomePage() {
             </CardContent>
           </Card>
         ) : recentMaterials.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {recentMaterials.map((resource) => (
-              <ResourceCard key={resource.id} resource={resource} />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {recentMaterials.map((resource, index) => (
+              <ResourceCard
+                key={resource.id}
+                resource={resource}
+                className={index >= 3 ? 'defer-card' : undefined}
+              />
             ))}
           </div>
         ) : (
@@ -547,7 +551,7 @@ export function DashboardHomePage() {
                     </p>
                   </div>
 
-                  <Button asChild variant="outline" size="sm" className="shrink-0">
+                  <Button asChild variant="outline" size="sm" className="w-full shrink-0 sm:w-auto">
                     <Link to={`/dashboard/upload?requestId=${req.id}`}>
                       Fulfill
                     </Link>

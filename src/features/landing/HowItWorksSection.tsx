@@ -31,8 +31,11 @@ const STEPS = [
 
 export function HowItWorksSection() {
   return (
-    <section aria-labelledby="how-it-works-heading" className="border-b border-border py-16 sm:py-20">
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
+    <section
+      aria-labelledby="how-it-works-heading"
+      className="defer-section border-b border-border py-12 sm:py-16 lg:py-20"
+    >
+      <div className="mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8">
         <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="max-w-2xl space-y-3">
             <Badge variant="outline">How It Works</Badge>

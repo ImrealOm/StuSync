@@ -19,6 +19,7 @@ import {
 } from '@/components/ui'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
 import { DashboardPageHeader } from '@/features/dashboard/DashboardPageHeader'
+import { cn } from '@/lib/utils'
 
 export function DashboardCommunitiesPage() {
   const {
@@ -114,15 +115,18 @@ export function DashboardCommunitiesPage() {
           </CardContent>
         </Card>
       ) : communityCards.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {communityCards.map((item) => {
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {communityCards.map((item, index) => {
             const { community } = item
             const busy = togglingId === community.id
             return (
               <Card
                 key={community.id}
                 interactive
-                className="flex flex-col justify-between"
+                className={cn(
+                  'flex flex-col justify-between',
+                  index >= 3 && 'defer-card',
+                )}
               >
                 <CardHeader>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

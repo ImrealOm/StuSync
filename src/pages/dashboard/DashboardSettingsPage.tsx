@@ -197,6 +197,7 @@ export function DashboardSettingsPage() {
                 type="submit"
                 variant="outline"
                 disabled={updatingPassword}
+                className="w-full sm:w-auto"
               >
                 {updatingPassword ? 'Updating Password...' : 'Change Password'}
               </Button>
@@ -242,7 +243,11 @@ export function DashboardSettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="outline" onClick={() => void handleSignOut()}>
+              <Button
+                variant="outline"
+                onClick={() => void handleSignOut()}
+                className="w-full sm:w-auto"
+              >
                 <LogOut className="size-4" aria-hidden="true" />
                 <span>Sign Out</span>
               </Button>
@@ -304,6 +309,7 @@ export function DashboardSettingsPage() {
                 variant="accent"
                 onClick={() => void handleRunConnectionTest()}
                 disabled={testing}
+                className="w-full sm:w-auto"
               >
                 {testing ? (
                   <>

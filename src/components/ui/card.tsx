@@ -23,7 +23,7 @@ export function Card({
       className={cn(
         'rounded-xl border border-border bg-card text-card-foreground',
         interactive
-          ? 'surface-card-interactive hover:border-foreground/25'
+          ? 'surface-card-interactive [@media(hover:hover)]:hover:border-foreground/25'
           : 'surface-card',
         spotlight && 'relative isolate overflow-hidden',
         className,
@@ -42,7 +42,7 @@ export function Card({
 }
 
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col gap-1.5 p-6', className)} {...props} />
+  return <div className={cn('flex flex-col gap-1.5 p-4 sm:p-6', className)} {...props} />
 }
 
 export interface CardTitleProps extends HTMLAttributes<HTMLHeadingElement> {
@@ -75,13 +75,13 @@ export function CardDescription({
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('px-6 pb-6', className)} {...props} />
+  return <div className={cn('px-4 pb-4 sm:px-6 sm:pb-6', className)} {...props} />
 }
 
 export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('flex items-center gap-3 border-t border-border px-6 py-4', className)}
+      className={cn('flex items-center gap-3 border-t border-border px-4 py-3.5 sm:px-6 sm:py-4', className)}
       {...props}
     />
   )

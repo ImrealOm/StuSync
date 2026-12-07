@@ -16,7 +16,7 @@ export function DashboardBookmarksPage() {
         title="Bookmarks"
         description="Resources bookmarked in your Supabase profile for quick exam revision."
         actions={
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="w-full sm:w-auto">
             <Link to="/dashboard/explore">Explore More</Link>
           </Button>
         }
@@ -30,9 +30,13 @@ export function DashboardBookmarksPage() {
           </CardContent>
         </Card>
       ) : saved.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {saved.map((resource) => (
-            <ResourceCard key={resource.id} resource={resource} />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {saved.map((resource, index) => (
+            <ResourceCard
+              key={resource.id}
+              resource={resource}
+              className={index >= 3 ? 'defer-card' : undefined}
+            />
           ))}
         </div>
       ) : (

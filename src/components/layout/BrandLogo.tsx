@@ -4,18 +4,24 @@ import { cn } from '@/lib/utils'
 
 export interface BrandLogoProps {
   showTagline?: boolean
+  compactOnTiny?: boolean
   className?: string
 }
 
 /**
  * Minimalist monochrome StuSync logo mark + Space Grotesk wordmark.
  */
-export function BrandLogo({ showTagline = false, className }: BrandLogoProps) {
+export function BrandLogo({
+  showTagline = false,
+  compactOnTiny = false,
+  className,
+}: BrandLogoProps) {
   return (
     <Link
       to="/"
+      aria-label={compactOnTiny ? siteConfig.name : undefined}
       className={cn(
-        'inline-flex items-center gap-2.5 rounded-xl py-1 text-foreground no-underline transition-opacity hover:opacity-90',
+        'inline-flex items-center gap-2 rounded-xl py-1 text-foreground no-underline transition-opacity [@media(hover:hover)]:hover:opacity-90 sm:gap-2.5',
         className,
       )}
     >
@@ -43,7 +49,12 @@ export function BrandLogo({ showTagline = false, className }: BrandLogoProps) {
           <circle cx="19.5" cy="15.5" r="2" fill="#A3E635" />
         </svg>
       </span>
-      <span className="flex flex-col leading-none">
+      <span
+        className={cn(
+          'flex-col leading-none',
+          compactOnTiny ? 'hidden min-[360px]:flex' : 'flex',
+        )}
+      >
         <span className="font-heading text-base font-bold tracking-tight text-foreground">
           {siteConfig.name}
         </span>

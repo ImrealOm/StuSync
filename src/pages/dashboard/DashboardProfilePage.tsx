@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
   InputField,
+  Select,
 } from '@/components/ui'
 import { useAuth } from '@/features/auth'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
@@ -123,7 +124,7 @@ export function DashboardProfilePage() {
         title="Student Profile"
         description="Update your college, course, branch, and semester stored in public.profiles."
         actions={
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="w-full sm:w-auto">
             <Link to="/dashboard/settings">Open Settings</Link>
           </Button>
         }
@@ -173,7 +174,7 @@ export function DashboardProfilePage() {
                 </span>
                 <Link
                   to="/dashboard/uploads"
-                  className="font-mono font-semibold text-brand-accent-text hover:underline"
+                  className="inline-flex min-h-11 items-center font-mono font-semibold text-brand-accent-text [@media(hover:hover)]:hover:underline sm:min-h-0"
                 >
                   {myUploads.length}
                 </Link>
@@ -198,7 +199,7 @@ export function DashboardProfilePage() {
                 <span className="text-muted-foreground">Saved Bookmarks</span>
                 <Link
                   to="/dashboard/bookmarks"
-                  className="font-mono font-semibold text-brand-accent-text hover:underline"
+                  className="inline-flex min-h-11 items-center font-mono font-semibold text-brand-accent-text [@media(hover:hover)]:hover:underline sm:min-h-0"
                 >
                   {bookmarkedIds.length}
                 </Link>
@@ -234,30 +235,29 @@ export function DashboardProfilePage() {
               ) : null}
 
               <form onSubmit={handleProposalSubmit} className="space-y-3">
-                <div className="flex flex-col gap-1.5">
+                <div className="flex min-w-0 flex-col gap-1.5">
                   <label
                     htmlFor="proposal-entity-type"
-                    className="text-xs font-medium text-foreground"
+                    className="text-sm font-medium text-foreground"
                   >
                     Entity type
                   </label>
-                  <select
+                  <Select
                     id="proposal-entity-type"
                     value={proposalType}
                     onChange={(e) =>
                       setProposalType(e.target.value as AcademicEntityTypeDb)
                     }
-                    className="min-h-10 rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
                   >
                     <option value="subject">Subject</option>
                     <option value="branch">Branch</option>
                     <option value="course">Course</option>
                     <option value="college">College</option>
                     <option value="semester">Semester</option>
-                  </select>
+                  </Select>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <InputField
                     label="Name / Title"
                     name="proposal_name"
@@ -288,6 +288,7 @@ export function DashboardProfilePage() {
                   variant="outline"
                   size="sm"
                   disabled={proposing}
+                  className="w-full sm:w-auto"
                 >
                   {proposing ? 'Submitting...' : 'Submit Academic Proposal'}
                 </Button>

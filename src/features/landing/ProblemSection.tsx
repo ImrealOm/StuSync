@@ -34,8 +34,11 @@ const PAIN_POINTS = [
 
 export function ProblemSection() {
   return (
-    <section aria-labelledby="problem-heading" className="border-b border-border py-16 sm:py-20">
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
+    <section
+      aria-labelledby="problem-heading"
+      className="defer-section border-b border-border py-12 sm:py-16 lg:py-20"
+    >
+      <div className="mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8">
         <div className="mb-10 max-w-2xl space-y-3">
           <Badge variant="outline">The Problem</Badge>
           <h2

@@ -23,8 +23,8 @@ export function DashboardPageHeader({
   }, [title])
 
   return (
-    <div className="mb-6 flex flex-col justify-between gap-4 border-b border-border pb-5 sm:flex-row sm:items-end">
-      <div className="space-y-1.5">
+    <div className="mb-5 flex flex-col justify-between gap-4 border-b border-border pb-4 sm:mb-6 sm:flex-row sm:items-end sm:pb-5">
+      <div className="min-w-0 space-y-1.5">
         {eyebrow ? (
           <p className="text-xs font-semibold tracking-wider text-brand-accent-text uppercase">
             {eyebrow}
@@ -33,7 +33,7 @@ export function DashboardPageHeader({
         <h1
           id="dashboard-page-title"
           tabIndex={-1}
-          className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl focus:outline-none"
+          className="font-heading text-[clamp(1.45rem,1.2rem+1.1vw,1.875rem)] font-bold leading-tight tracking-tight text-foreground focus:outline-none"
         >
           {title}
         </h1>
@@ -43,7 +43,11 @@ export function DashboardPageHeader({
           </p>
         ) : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2.5">{actions}</div> : null}
+      {actions ? (
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+          {actions}
+        </div>
+      ) : null}
     </div>
   )
 }

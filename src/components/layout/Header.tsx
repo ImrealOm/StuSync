@@ -151,14 +151,14 @@ export function Header() {
     >
       <div
         ref={innerRef}
-        className="header-inner mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
+        className="header-inner mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-3.5 sm:gap-4 sm:px-6 lg:px-8"
       >
-        <BrandLogo />
+        <BrandLogo compactOnTiny />
 
         <div className="flex items-center gap-2">
           <nav className="site-nav flex items-center" aria-label="Primary">
             <button
-              className="menu-button inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:bg-accent cursor-pointer"
+              className="menu-button inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground touch-manipulation transition-colors [@media(hover:hover)]:hover:bg-accent active:bg-accent cursor-pointer sm:min-h-9"
               type="button"
               popoverTarget="site-menu"
               popoverTargetAction="toggle"
@@ -206,8 +206,8 @@ export function Header() {
                       }}
                       className={cn(
                         isWide
-                          ? 'inline-flex min-h-9 items-center justify-center rounded-xl px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer'
-                          : 'site-nav-link w-full text-start cursor-pointer',
+                          ? 'inline-flex min-h-9 items-center justify-center rounded-xl px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:text-foreground cursor-pointer'
+                          : 'site-nav-link min-h-11 w-full text-start cursor-pointer',
                       )}
                     >
                       Sign Out
@@ -236,8 +236,8 @@ export function Header() {
                       onClick={closeCollapsedMenu}
                       className={cn(
                         isWide
-                          ? 'inline-flex min-h-9 items-center justify-center rounded-xl px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
-                          : 'site-nav-link w-full',
+                          ? 'inline-flex min-h-9 items-center justify-center rounded-xl px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:text-foreground'
+                          : 'site-nav-link min-h-11 w-full',
                       )}
                     >
                       Login

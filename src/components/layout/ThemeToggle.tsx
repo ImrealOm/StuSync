@@ -32,7 +32,7 @@ export function ThemeToggle({ variant = 'icon', className }: ThemeToggleProps) {
         role="group"
         aria-label="Color theme"
         className={cn(
-          'inline-flex items-center gap-1 rounded-xl border border-border bg-background p-1',
+          'inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-background p-1',
           className,
         )}
       >
@@ -46,10 +46,10 @@ export function ThemeToggle({ variant = 'icon', className }: ThemeToggleProps) {
               aria-pressed={isActive}
               onClick={() => setTheme(option.value)}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-[9px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex min-h-11 items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-xs font-medium touch-manipulation transition-colors cursor-pointer sm:min-h-8 sm:px-2.5 sm:py-1',
                 isActive
                   ? 'bg-card text-foreground border border-border'
-                  : 'text-muted-foreground hover:text-foreground border border-transparent',
+                  : 'text-muted-foreground [@media(hover:hover)]:hover:text-foreground border border-transparent',
               )}
             >
               <Icon className="size-3.5" aria-hidden="true" />

@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Calendar,
+  Check,
   Download,
   Eye,
   FileText,
@@ -9,6 +10,7 @@ import {
   Loader2,
   RefreshCw,
   Search,
+  Share2,
   ThumbsUp,
   UploadCloud,
   User,
@@ -27,6 +29,7 @@ import {
   CardHeader,
   CardTitle,
   Input,
+  Select,
 } from '@/components/ui'
 import { useAcademicHierarchy } from '@/features/hierarchy'
 import {
@@ -35,6 +38,7 @@ import {
   type StudyMaterialItem,
 } from '@/features/materials'
 import { isTrustedSupabaseStorageUrl } from '@/lib/security'
+import { shareStudyResource } from '@/lib/share'
 import { formatSupabaseError } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
@@ -54,6 +58,7 @@ export function ExplorePage() {
   const [previewMaterial, setPreviewMaterial] = useState<StudyMaterialItem | null>(
     null,
   )
+  const [sharedCopiedId, setSharedCopiedId] = useState<string | null>(null)
 
   const dialogRef = useRef<HTMLDialogElement>(null)
   const dialogTitleId = useId()
@@ -248,6 +253,24 @@ export function ExplorePage() {
     }
   }
 
+  const handleShare = async (item: StudyMaterialItem) => {
+    const params = new URLSearchParams()
+    if (item.subjectId) params.set('subject', item.subjectId)
+    if (item.categorySlug) params.set('category', item.categorySlug)
+    const outcome = await shareStudyResource({
+      title: item.title,
+      subjectCode: item.subjectCode,
+      subjectName: item.subjectName,
+      url: `${window.location.origin}/explore?${params.toString()}`,
+    })
+    if (outcome === 'copied') {
+      setSharedCopiedId(item.id)
+      window.setTimeout(() => {
+        setSharedCopiedId((prev) => (prev === item.id ? null : prev))
+      }, 1800)
+    }
+  }
+
   const combinedError = hierarchyError || materialsError
   const isLoading = hierarchyLoading || materialsLoading
 
@@ -321,186 +344,184 @@ export function ExplorePage() {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <select
-                aria-label="Filter by college"
-                value={collegeId}
-                onChange={(e) =>
-                  updateHierarchyParam({
-                    college: e.target.value,
-                    course: '',
-                    branch: '',
-                    sem: '',
-                    subject: '',
-                    unit: '',
-                  })
-                }
-                className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
-              >
-                <option value="">All Colleges ({catalog.colleges.length})</option>
-                {catalog.colleges.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.shortCode})
-                    {c.isDemo ? ' [Demo]' : ''}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Filter by course"
-                value={courseId}
-                onChange={(e) =>
-                  updateHierarchyParam({
-                    course: e.target.value,
-                    branch: '',
-                    sem: '',
-                    subject: '',
-                    unit: '',
-                  })
-                }
-                className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
-              >
-                <option value="">All Courses ({availableCourses.length})</option>
-                {availableCourses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.shortCode} · {c.name}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Filter by branch"
-                value={branchId}
-                onChange={(e) =>
-                  updateHierarchyParam({
-                    branch: e.target.value,
-                    sem: '',
-                    subject: '',
-                    unit: '',
-                  })
-                }
-                className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
-              >
-                <option value="">All Branches ({availableBranches.length})</option>
-                {availableBranches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.shortCode} · {b.name}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Filter by semester"
-                value={semesterId}
-                onChange={(e) =>
-                  updateHierarchyParam({
-                    sem: e.target.value,
-                    subject: '',
-                    unit: '',
-                  })
-                }
-                className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
-              >
-                <option value="">All Semesters ({availableSemesters.length})</option>
-                {availableSemesters.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Filter by subject"
-                value={subjectId}
-                onChange={(e) =>
-                  updateHierarchyParam({
-                    subject: e.target.value,
-                    unit: '',
-                  })
-                }
-                className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
-              >
-                <option value="">All Subjects ({availableSubjects.length})</option>
-                {availableSubjects.map((sub) => (
-                  <option key={sub.id} value={sub.id}>
-                    {sub.code} · {sub.name}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Filter by unit"
-                value={unitId}
-                onChange={(e) => updateHierarchyParam({ unit: e.target.value })}
-                className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
-              >
-                <option value="">All Units ({availableUnits.length})</option>
-                {availableUnits.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    Unit {u.unitNumber} · {u.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative flex-1 sm:max-w-md">
-                <Search
-                  className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <label htmlFor="public-explore-search" className="visually-hidden">
-                  Search study materials
-                </label>
-                <Input
-                  id="public-explore-search"
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search title, subject code, unit, or contributor..."
-                  className="ps-10"
-                />
-              </div>
-
-              <div
-                className="flex flex-wrap items-center gap-1.5"
-                role="group"
-                aria-label="Filter by category"
-              >
-                <button
-                  type="button"
-                  aria-pressed={categoryFilter === 'ALL'}
-                  onClick={() => updateHierarchyParam({ category: 'ALL' })}
-                  className={cn(
-                    'rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
-                    categoryFilter === 'ALL'
-                      ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
-                      : 'border-border bg-background text-muted-foreground hover:text-foreground',
-                  )}
+            <search aria-label="Filter academic resources" className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3">
+                <Select
+                  aria-label="Filter by college"
+                  value={collegeId}
+                  onChange={(e) =>
+                    updateHierarchyParam({
+                      college: e.target.value,
+                      course: '',
+                      branch: '',
+                      sem: '',
+                      subject: '',
+                      unit: '',
+                    })
+                  }
                 >
-                  All
-                </button>
-                {catalog.resourceCategories.map((cat) => {
-                  const active = categoryFilter === cat.slug
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => updateHierarchyParam({ category: cat.slug })}
-                      className={cn(
-                        'rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
-                        active
-                          ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
-                          : 'border-border bg-background text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {cat.name}
-                    </button>
-                  )
-                })}
+                  <option value="">All Colleges ({catalog.colleges.length})</option>
+                  {catalog.colleges.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.shortCode})
+                      {c.isDemo ? ' [Demo]' : ''}
+                    </option>
+                  ))}
+                </Select>
+
+                <Select
+                  aria-label="Filter by course"
+                  value={courseId}
+                  onChange={(e) =>
+                    updateHierarchyParam({
+                      course: e.target.value,
+                      branch: '',
+                      sem: '',
+                      subject: '',
+                      unit: '',
+                    })
+                  }
+                >
+                  <option value="">All Courses ({availableCourses.length})</option>
+                  {availableCourses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.shortCode} · {c.name}
+                    </option>
+                  ))}
+                </Select>
+
+                <Select
+                  aria-label="Filter by branch"
+                  value={branchId}
+                  onChange={(e) =>
+                    updateHierarchyParam({
+                      branch: e.target.value,
+                      sem: '',
+                      subject: '',
+                      unit: '',
+                    })
+                  }
+                >
+                  <option value="">All Branches ({availableBranches.length})</option>
+                  {availableBranches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.shortCode} · {b.name}
+                    </option>
+                  ))}
+                </Select>
+
+                <Select
+                  aria-label="Filter by semester"
+                  value={semesterId}
+                  onChange={(e) =>
+                    updateHierarchyParam({
+                      sem: e.target.value,
+                      subject: '',
+                      unit: '',
+                    })
+                  }
+                >
+                  <option value="">All Semesters ({availableSemesters.length})</option>
+                  {availableSemesters.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </Select>
+
+                <Select
+                  aria-label="Filter by subject"
+                  value={subjectId}
+                  onChange={(e) =>
+                    updateHierarchyParam({
+                      subject: e.target.value,
+                      unit: '',
+                    })
+                  }
+                >
+                  <option value="">All Subjects ({availableSubjects.length})</option>
+                  {availableSubjects.map((sub) => (
+                    <option key={sub.id} value={sub.id}>
+                      {sub.code} · {sub.name}
+                    </option>
+                  ))}
+                </Select>
+
+                <Select
+                  aria-label="Filter by unit"
+                  value={unitId}
+                  onChange={(e) => updateHierarchyParam({ unit: e.target.value })}
+                >
+                  <option value="">All Units ({availableUnits.length})</option>
+                  {availableUnits.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      Unit {u.unitNumber} · {u.title}
+                    </option>
+                  ))}
+                </Select>
               </div>
-            </div>
+
+              <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="relative min-w-0 flex-1 sm:max-w-md">
+                  <Search
+                    className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-4 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <label htmlFor="public-explore-search" className="visually-hidden">
+                    Search study materials
+                  </label>
+                  <Input
+                    id="public-explore-search"
+                    type="search"
+                    inputMode="search"
+                    enterKeyHint="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search title, subject code, unit, or contributor..."
+                    className="ps-10"
+                  />
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center gap-2"
+                  role="group"
+                  aria-label="Filter by category"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={categoryFilter === 'ALL'}
+                    onClick={() => updateHierarchyParam({ category: 'ALL' })}
+                    className={cn(
+                      'inline-flex min-h-11 items-center rounded-full border px-3.5 py-1.5 text-xs font-medium touch-manipulation transition-colors cursor-pointer sm:min-h-9 sm:px-3 sm:py-1',
+                      categoryFilter === 'ALL'
+                        ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
+                        : 'border-border bg-background text-muted-foreground [@media(hover:hover)]:hover:text-foreground active:bg-accent',
+                    )}
+                  >
+                    All
+                  </button>
+                  {catalog.resourceCategories.map((cat) => {
+                    const active = categoryFilter === cat.slug
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => updateHierarchyParam({ category: cat.slug })}
+                        className={cn(
+                          'inline-flex min-h-11 items-center rounded-full border px-3.5 py-1.5 text-xs font-medium touch-manipulation transition-colors cursor-pointer sm:min-h-9 sm:px-3 sm:py-1',
+                          active
+                            ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
+                            : 'border-border bg-background text-muted-foreground [@media(hover:hover)]:hover:text-foreground active:bg-accent',
+                        )}
+                      >
+                        {cat.name}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </search>
           </CardContent>
         </Card>
 
@@ -515,9 +536,16 @@ export function ExplorePage() {
             </CardContent>
           </Card>
         ) : filteredMaterials.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {filteredMaterials.map((item) => (
-              <Card key={item.id} interactive className="flex flex-col justify-between">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filteredMaterials.map((item, index) => (
+              <Card
+                key={item.id}
+                interactive
+                className={cn(
+                  'flex flex-col justify-between',
+                  index >= 3 && 'defer-card',
+                )}
+              >
                 <CardHeader className="gap-2.5 pb-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -527,10 +555,34 @@ export function ExplorePage() {
                       </Badge>
                       <Badge variant="secondary">{item.categoryLabel}</Badge>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                      <ThumbsUp className="size-3.5" aria-hidden="true" />
-                      {item.upvoteCount}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        <ThumbsUp className="size-3.5" aria-hidden="true" />
+                        {item.upvoteCount}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={
+                          sharedCopiedId === item.id
+                            ? `Copied link for ${item.title}`
+                            : `Share ${item.title}`
+                        }
+                        onClick={() => void handleShare(item)}
+                        className={cn(
+                          'size-11 rounded-xl border sm:size-9',
+                          sharedCopiedId === item.id
+                            ? 'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text'
+                            : 'border-transparent text-muted-foreground [@media(hover:hover)]:hover:border-border [@media(hover:hover)]:hover:text-foreground',
+                        )}
+                      >
+                        {sharedCopiedId === item.id ? (
+                          <Check className="size-4" aria-hidden="true" />
+                        ) : (
+                          <Share2 className="size-4" aria-hidden="true" />
+                        )}
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="space-y-1">
@@ -567,7 +619,7 @@ export function ExplorePage() {
                   </div>
                 </CardContent>
 
-                <CardFooter className="flex items-center gap-2 border-t border-border px-5 py-3.5">
+                <CardFooter className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3.5 sm:flex-nowrap sm:px-5">
                   <Button
                     variant="outline"
                     size="sm"
@@ -637,11 +689,11 @@ export function ExplorePage() {
           onClick={(e) => {
             if (e.target === dialogRef.current) setPreviewMaterial(null)
           }}
-          className="stusync-dialog m-auto w-[min(94dvw,48rem)] max-h-[90dvh] overflow-auto rounded-xl border border-border bg-card p-0 text-card-foreground shadow-2xl"
+          className="stusync-dialog m-auto w-[calc(100dvw-1rem)] max-h-[92dvh] overflow-auto rounded-xl border border-border bg-card p-0 text-card-foreground shadow-2xl sm:w-[min(94dvw,48rem)] sm:max-h-[90dvh]"
         >
           {previewMaterial ? (
             <div className="flex flex-col">
-              <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
+              <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-4 sm:gap-4 sm:px-6">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="accent" className="font-mono">
@@ -650,12 +702,12 @@ export function ExplorePage() {
                     </Badge>
                     <Badge variant="secondary">{previewMaterial.categoryLabel}</Badge>
                   </div>
-                  <h2
+                  <h1
                     id={dialogTitleId}
-                    className="font-heading text-lg font-bold text-foreground"
+                    className="font-heading text-lg font-bold text-foreground sm:text-xl"
                   >
                     {previewMaterial.title}
-                  </h2>
+                  </h1>
                   <p className="text-xs text-muted-foreground">
                     {previewMaterial.subjectCode} · {previewMaterial.subjectName}
                     {previewMaterial.unitNumber !== null
@@ -668,30 +720,32 @@ export function ExplorePage() {
                   size="icon"
                   onClick={() => setPreviewMaterial(null)}
                   aria-label="Close preview"
+                  className="shrink-0"
                 >
                   <X className="size-4" aria-hidden="true" />
                 </Button>
               </div>
 
-              <div className="space-y-4 p-6">
+              <div className="space-y-4 p-4 sm:p-6">
                 {previewMaterial.mimeType === 'application/pdf' &&
                 isTrustedSupabaseStorageUrl(previewMaterial.publicUrl) ? (
                   <iframe
                     src={previewMaterial.publicUrl}
                     title={previewMaterial.title}
                     referrerPolicy="no-referrer"
-                    className="h-[55dvh] w-full rounded-xl border border-border bg-background"
+                    className="h-[46dvh] w-full rounded-xl border border-border bg-background sm:h-[55dvh]"
                   />
                 ) : previewMaterial.mimeType.startsWith('image/') &&
                   isTrustedSupabaseStorageUrl(previewMaterial.publicUrl) ? (
                   <img
                     src={previewMaterial.publicUrl}
                     alt={previewMaterial.title}
+                    decoding="async"
                     referrerPolicy="no-referrer"
-                    className="max-h-[55dvh] w-full rounded-xl border border-border object-contain bg-background"
+                    className="max-h-[46dvh] w-full rounded-xl border border-border bg-background object-contain sm:max-h-[55dvh]"
                   />
                 ) : (
-                  <div className="rounded-xl border border-border bg-background p-6 text-center text-xs text-muted-foreground">
+                  <div className="rounded-xl border border-border bg-background p-5 text-center text-xs text-muted-foreground sm:p-6">
                     Inline preview is available for PDF and image files. Click Download to
                     open{' '}
                     <span className="font-mono text-foreground">
@@ -707,17 +761,37 @@ export function ExplorePage() {
                 ) : null}
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-border bg-background/60 px-6 py-4">
-                <Button variant="ghost" onClick={() => setPreviewMaterial(null)}>
-                  Close
-                </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/60 px-4 py-3.5 sm:px-6 sm:py-4">
                 <Button
-                  variant="accent"
-                  onClick={() => void handleDownload(previewMaterial)}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleShare(previewMaterial)}
+                  className={cn(
+                    sharedCopiedId === previewMaterial.id &&
+                      'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text',
+                  )}
                 >
-                  <Download className="size-4" aria-hidden="true" />
-                  <span>Download</span>
+                  {sharedCopiedId === previewMaterial.id ? (
+                    <Check className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Share2 className="size-4" aria-hidden="true" />
+                  )}
+                  <span>
+                    {sharedCopiedId === previewMaterial.id ? 'Link Copied' : 'Share'}
+                  </span>
                 </Button>
+                <div className="flex flex-1 items-center justify-end gap-2 sm:flex-initial">
+                  <Button variant="ghost" onClick={() => setPreviewMaterial(null)}>
+                    Close
+                  </Button>
+                  <Button
+                    variant="accent"
+                    onClick={() => void handleDownload(previewMaterial)}
+                  >
+                    <Download className="size-4" aria-hidden="true" />
+                    <span>Download</span>
+                  </Button>
+                </div>
               </div>
             </div>
           ) : null}

@@ -18,7 +18,7 @@ export function DashboardUploadsPage() {
         title="My Uploads"
         description="Study materials uploaded by your student account to Supabase Storage."
         actions={
-          <Button asChild variant="accent">
+          <Button asChild variant="accent" className="w-full sm:w-auto">
             <Link to="/dashboard/upload">
               <UploadCloud className="size-4" aria-hidden="true" />
               New Upload
@@ -35,9 +35,14 @@ export function DashboardUploadsPage() {
           </CardContent>
         </Card>
       ) : myUploads.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {myUploads.map((resource) => (
-            <ResourceCard key={resource.id} resource={resource} showDelete />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {myUploads.map((resource, index) => (
+            <ResourceCard
+              key={resource.id}
+              resource={resource}
+              showDelete
+              className={index >= 3 ? 'defer-card' : undefined}
+            />
           ))}
         </div>
       ) : (

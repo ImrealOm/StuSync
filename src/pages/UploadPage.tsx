@@ -63,14 +63,14 @@ export function UploadPage() {
             ownership.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button asChild variant="accent">
+        <CardContent className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <Button asChild variant="accent" className="w-full sm:w-auto">
             <Link to="/login" state={{ from: '/dashboard/upload' }}>
               <span>Sign In to Upload</span>
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </Button>
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="w-full sm:w-auto">
             <Link to="/get-started">Create Free Account</Link>
           </Button>
         </CardContent>

@@ -34,5 +34,6 @@ export {
   type RequestResponseItem,
   type SharedCommunityRef,
   type StudyMaterialItem,
+  type UploadProgressInfo,
   type UploadStudyMaterialInput,
 } from '@/features/materials/materialsApi'

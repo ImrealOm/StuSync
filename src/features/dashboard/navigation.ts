@@ -40,13 +40,14 @@ export const DESKTOP_SIDEBAR_ITEMS: readonly WorkspaceNavItem[] = [
   { label: 'Settings', to: '/dashboard/settings', icon: Settings },
 ]
 
-/**
- * Exact 5 Mobile Bottom Navigation links.
- */
-export const MOBILE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
-  { label: 'Home', to: '/dashboard', icon: Home },
-  { label: 'Explore', to: '/dashboard/explore', icon: Compass },
-  { label: 'Upload', to: '/dashboard/upload', icon: PlusSquare },
-  { label: 'Communities', to: '/dashboard/communities', icon: Users },
-  { label: 'Profile', to: '/dashboard/profile', icon: User },
-]
+  /**
+   * Exact 5 Mobile Bottom Navigation links:
+   * Home, Explore, Upload, Saved, Profile.
+   */
+  export const MOBILE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
+    { label: 'Home', to: '/dashboard', icon: Home },
+    { label: 'Explore', to: '/dashboard/explore', icon: Compass },
+    { label: 'Upload', to: '/dashboard/upload', icon: PlusSquare },
+    { label: 'Saved', to: '/dashboard/bookmarks', icon: Bookmark },
+    { label: 'Profile', to: '/dashboard/profile', icon: User },
+  ]

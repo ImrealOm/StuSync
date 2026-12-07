@@ -380,6 +380,7 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
                   inputMode="email"
                   autoComplete="username"
                   autoCapitalize="none"
+                  autoCorrect="off"
                   spellCheck={false}
                   enterKeyHint="next"
                   value={email}
@@ -455,7 +456,7 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
                   <div className="flex justify-end">
                     <Link
                       to="/forgot-password"
-                      className="text-xs font-medium text-brand-accent-text hover:underline"
+                      className="inline-flex min-h-11 items-center px-1 text-xs font-medium text-brand-accent-text [@media(hover:hover)]:hover:underline sm:min-h-0 sm:px-0"
                     >
                       Forgot password?
                     </Link>
@@ -465,6 +466,7 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
                 <Button
                   type="submit"
                   variant="accent"
+                  size="lg"
                   className="w-full"
                   disabled={submitting || !isConfigured}
                 >
@@ -489,7 +491,7 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
                     Already have an account?{' '}
                     <Link
                       to="/login"
-                      className="font-medium text-foreground hover:underline"
+                      className="inline-flex min-h-11 items-center px-1 font-medium text-foreground [@media(hover:hover)]:hover:underline sm:min-h-0 sm:px-0"
                     >
                       Login
                     </Link>
@@ -499,7 +501,7 @@ export function AuthPage({ mode = 'login' }: AuthPageProps) {
                     New to StuSync?{' '}
                     <Link
                       to="/get-started"
-                      className="font-medium text-foreground hover:underline"
+                      className="inline-flex min-h-11 items-center px-1 font-medium text-foreground [@media(hover:hover)]:hover:underline sm:min-h-0 sm:px-0"
                     >
                       Create Free Account
                     </Link>

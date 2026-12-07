@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Loader2, Save } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
-import { Button, InputField } from '@/components/ui'
+import { Button, InputField, Select } from '@/components/ui'
 import { useAuth } from '@/features/auth'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
 import { updateStudentProfile } from '@/features/profile/profileApi'
@@ -213,15 +213,15 @@ export function AcademicProfileForm({
         required
       />
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <label
             htmlFor="academic-college"
             className="text-sm font-medium text-foreground"
           >
             College
           </label>
-          <select
+          <Select
             id="academic-college"
             value={activeCollegeId}
             onChange={(e) => {
@@ -230,7 +230,6 @@ export function AcademicProfileForm({
               setBranchId('')
               setSemesterId('')
             }}
-            className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
           >
             <option value="">Select college</option>
             {catalog.colleges.map((c) => (
@@ -239,17 +238,17 @@ export function AcademicProfileForm({
                 {c.isDemo ? ' [Demo]' : ''}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <label
             htmlFor="academic-course"
             className="text-sm font-medium text-foreground"
           >
             Degree Course
           </label>
-          <select
+          <Select
             id="academic-course"
             value={activeCourseId}
             onChange={(e) => {
@@ -257,7 +256,6 @@ export function AcademicProfileForm({
               setBranchId('')
               setSemesterId('')
             }}
-            className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
           >
             <option value="">Select course</option>
             {availableCourses.map((c) => (
@@ -265,24 +263,23 @@ export function AcademicProfileForm({
                 {c.shortCode} · {c.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <label
             htmlFor="academic-branch"
             className="text-sm font-medium text-foreground"
           >
             Branch
           </label>
-          <select
+          <Select
             id="academic-branch"
             value={activeBranchId}
             onChange={(e) => {
               setBranchId(e.target.value)
               setSemesterId('')
             }}
-            className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
           >
             <option value="">Select branch</option>
             {availableBranches.map((b) => (
@@ -290,10 +287,10 @@ export function AcademicProfileForm({
                 {b.shortCode} · {b.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <label
             htmlFor="academic-semester"
             className="text-sm font-medium text-foreground"
@@ -301,26 +298,24 @@ export function AcademicProfileForm({
             Semester
           </label>
           {availableSemesters.length > 0 ? (
-            <select
+            <Select
               id="academic-semester"
               value={activeSemester?.id ?? ''}
               onChange={(e) => setSemesterId(e.target.value)}
-              className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
             >
               {availableSemesters.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.label}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : (
-            <select
+            <Select
               id="academic-semester"
               value={String(resolvedSemesterNumber)}
               onChange={(e) =>
                 setSemesterNumberOverride(Number(e.target.value))
               }
-              className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
             >
               {Array.from(
                 { length: activeCourse?.durationSemesters ?? 8 },
@@ -330,7 +325,7 @@ export function AcademicProfileForm({
                   Semester {num}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </div>
 
@@ -338,6 +333,7 @@ export function AcademicProfileForm({
           label="Graduation year (optional)"
           name="graduation_year"
           type="number"
+          inputMode="numeric"
           min={2000}
           max={2100}
           placeholder="e.g., 2029"
@@ -356,7 +352,7 @@ export function AcademicProfileForm({
         ) : null}
       </div>
 
-      <Button type="submit" variant="accent" disabled={saving}>
+      <Button type="submit" variant="accent" disabled={saving} className="w-full sm:w-auto">
         {saving ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />

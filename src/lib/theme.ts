@@ -52,6 +52,14 @@ export function applyThemeToDocument(
     )
   }
 
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]')
+  if (themeColorMeta) {
+    themeColorMeta.setAttribute(
+      'content',
+      resolved === 'dark' ? '#09090b' : '#fafafa',
+    )
+  }
+
   return resolved
 }
 

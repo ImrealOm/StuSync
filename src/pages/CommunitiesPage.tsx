@@ -20,6 +20,7 @@ import {
   CardTitle,
 } from '@/components/ui'
 import { useAcademicHierarchy } from '@/features/hierarchy'
+import { cn } from '@/lib/utils'
 
 export function CommunitiesPage() {
   const { catalog, loading, error } = useAcademicHierarchy()
@@ -116,9 +117,16 @@ export function CommunitiesPage() {
             </CardContent>
           </Card>
         ) : communityCards.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {communityCards.map((com) => (
-              <Card key={com.id} interactive className="flex flex-col justify-between">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {communityCards.map((com, index) => (
+              <Card
+                key={com.id}
+                interactive
+                className={cn(
+                  'flex flex-col justify-between',
+                  index >= 3 && 'defer-card',
+                )}
+              >
                 <CardHeader>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="flex size-9 items-center justify-center rounded-[10px] border border-border bg-background text-brand-accent-text">

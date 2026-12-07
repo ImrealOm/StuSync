@@ -1,5 +1,23 @@
-import { AlertTriangle, Loader2, Plus, UploadCloud } from 'lucide-react'
-import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Image as ImageIcon,
+  Loader2,
+  Plus,
+  UploadCloud,
+  X,
+} from 'lucide-react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+} from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Badge,
@@ -10,13 +28,35 @@ import {
   CardHeader,
   CardTitle,
   InputField,
+  Select,
+  Textarea,
 } from '@/components/ui'
 import { env } from '@/config/env'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
 import { DashboardPageHeader } from '@/features/dashboard/DashboardPageHeader'
-import { formatFileSize, validateUploadFileSignature } from '@/features/materials'
+import {
+  formatFileSize,
+  getFileExtensionLabel,
+  validateUploadFileSignature,
+  type UploadProgressInfo,
+} from '@/features/materials'
 import { formatSupabaseError } from '@/lib/supabase'
+import { cn } from '@/lib/utils'
 import type { ResourceVisibilityDb } from '@/types/database'
+
+const MOBILE_FRIENDLY_ACCEPT = [
+  '.pdf',
+  '.docx',
+  '.pptx',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'image/png',
+  'image/jpeg',
+].join(',')
 
 export function DashboardUploadPage() {
   const {
@@ -55,10 +95,19 @@ export function DashboardUploadPage() {
   const [academicYear, setAcademicYear] = useState('2026-27')
   const [description, setDescription] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [verifiedMimeType, setVerifiedMimeType] = useState<string>('')
+  const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
   const [fileError, setFileError] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [proposalSuccess, setProposalSuccess] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<UploadProgressInfo>({
+    percent: 0,
+    label: '',
+  })
+  const previewUrlRef = useRef<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Propose missing unit via moderated academic_entity_requests queue
   const [showProposalForm, setShowProposalForm] = useState(false)
@@ -223,20 +272,72 @@ export function DashboardUploadPage() {
     )
   }
 
-  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current)
+        previewUrlRef.current = null
+      }
+    }
+  }, [])
+
+  const replaceLocalPreviewUrl = (nextUrl: string | null) => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+    }
+    previewUrlRef.current = nextUrl
+    setLocalPreviewUrl(nextUrl)
+  }
+
+  const processSelectedFile = async (file: File | null) => {
     setFileError(null)
-    const file = event.target.files?.[0] ?? null
     if (!file) {
       setSelectedFile(null)
+      setVerifiedMimeType('')
+      replaceLocalPreviewUrl(null)
       return
     }
     const validation = await validateUploadFileSignature(file)
     if (!validation.valid) {
       setFileError(validation.error)
       setSelectedFile(null)
+      setVerifiedMimeType('')
+      replaceLocalPreviewUrl(null)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''
+      }
       return
     }
+    const supportsLocalPreview =
+      validation.mimeType.startsWith('image/') ||
+      validation.mimeType === 'application/pdf'
+    replaceLocalPreviewUrl(
+      supportsLocalPreview ? URL.createObjectURL(file) : null,
+    )
+    setVerifiedMimeType(validation.mimeType)
     setSelectedFile(file)
+  }
+
+  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null
+    await processSelectedFile(file)
+  }
+
+  const handleFileDrop = async (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setIsDraggingFile(false)
+    const file = event.dataTransfer.files?.[0] ?? null
+    await processSelectedFile(file)
+  }
+
+  const clearSelectedFile = () => {
+    setSelectedFile(null)
+    setVerifiedMimeType('')
+    setFileError(null)
+    replaceLocalPreviewUrl(null)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
   }
 
   const handleSubmitUnitProposal = async () => {
@@ -306,6 +407,7 @@ export function DashboardUploadPage() {
     }
 
     setUploading(true)
+    setUploadProgress({ percent: 8, label: 'Preparing upload...' })
     try {
       await uploadMaterial({
         curriculumSubjectId: activeCurriculumSubjectId,
@@ -318,6 +420,7 @@ export function DashboardUploadPage() {
         communityIds: selectedCommunityIds,
         file: selectedFile,
         fulfillRequestId: targetRequest?.id,
+        onProgress: setUploadProgress,
       })
       navigate('/dashboard/uploads')
     } catch (err) {
@@ -402,15 +505,15 @@ export function DashboardUploadPage() {
               required
             />
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <label
                   htmlFor="upload-college"
                   className="text-sm font-medium text-foreground"
                 >
                   College
                 </label>
-                <select
+                <Select
                   id="upload-college"
                   value={activeCollegeId}
                   onChange={(e) => {
@@ -421,7 +524,6 @@ export function DashboardUploadPage() {
                     setCurriculumSubjectId('')
                     setUnitId('UNSET')
                   }}
-                  className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   {catalog.colleges.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -429,17 +531,17 @@ export function DashboardUploadPage() {
                       {c.isDemo ? ' [Demo]' : ''}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <label
                   htmlFor="upload-course"
                   className="text-sm font-medium text-foreground"
                 >
                   Course
                 </label>
-                <select
+                <Select
                   id="upload-course"
                   value={activeCourseId}
                   onChange={(e) => {
@@ -449,24 +551,23 @@ export function DashboardUploadPage() {
                     setCurriculumSubjectId('')
                     setUnitId('UNSET')
                   }}
-                  className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   {availableCourses.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.shortCode} · {c.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <label
                   htmlFor="upload-branch"
                   className="text-sm font-medium text-foreground"
                 >
                   Branch
                 </label>
-                <select
+                <Select
                   id="upload-branch"
                   value={activeBranchId}
                   onChange={(e) => {
@@ -475,24 +576,23 @@ export function DashboardUploadPage() {
                     setCurriculumSubjectId('')
                     setUnitId('UNSET')
                   }}
-                  className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   {availableBranches.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.shortCode} · {b.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <label
                   htmlFor="upload-semester"
                   className="text-sm font-medium text-foreground"
                 >
                   Semester
                 </label>
-                <select
+                <Select
                   id="upload-semester"
                   value={activeSemesterId}
                   onChange={(e) => {
@@ -500,33 +600,31 @@ export function DashboardUploadPage() {
                     setCurriculumSubjectId('')
                     setUnitId('UNSET')
                   }}
-                  className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   {availableSemesters.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <label
                   htmlFor="upload-subject"
                   className="text-sm font-medium text-foreground"
                 >
                   Curriculum Subject
                 </label>
-                <select
+                <Select
                   id="upload-subject"
                   value={activeCurriculumSubjectId}
                   onChange={(e) => {
                     setCurriculumSubjectId(e.target.value)
                     setUnitId('UNSET')
                   }}
-                  className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   {availableCurriculumSubjects.length === 0 ? (
                     <option value="">No curriculum subjects in this semester yet</option>
@@ -537,11 +635,11 @@ export function DashboardUploadPage() {
                       </option>
                     ))
                   )}
-                </select>
+                </Select>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label
                     htmlFor="upload-unit"
                     className="text-sm font-medium text-foreground"
@@ -552,20 +650,19 @@ export function DashboardUploadPage() {
                     <button
                       type="button"
                       onClick={() => setShowProposalForm((v) => !v)}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-brand-accent-text hover:underline cursor-pointer"
+                      className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-medium text-brand-accent-text [@media(hover:hover)]:hover:underline cursor-pointer sm:min-h-7 sm:px-1"
                     >
-                      <Plus className="size-3" aria-hidden="true" />
+                      <Plus className="size-3.5" aria-hidden="true" />
                       <span>
                         {showProposalForm ? 'Cancel' : 'Propose missing unit'}
                       </span>
                     </button>
                   ) : null}
                 </div>
-                <select
+                <Select
                   id="upload-unit"
                   value={activeUnitId}
                   onChange={(e) => setUnitId(e.target.value)}
-                  className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   <option value="">Whole subject / No specific unit</option>
                   {availableUnits.map((u) => (
@@ -573,7 +670,7 @@ export function DashboardUploadPage() {
                       Unit {u.unitNumber} · {u.title}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
 
@@ -616,47 +713,45 @@ export function DashboardUploadPage() {
               </div>
             ) : null}
 
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <label
                   htmlFor="upload-category"
                   className="text-sm font-medium text-foreground"
                 >
                   Category
                 </label>
-                <select
+                <Select
                   id="upload-category"
                   value={activeCategoryId}
                   onChange={(event) => setCategoryId(event.target.value)}
-                  className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   {catalog.resourceCategories.map((cat) => (
                     <option key={cat.id} value={cat.id}>
                       {cat.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <label
                   htmlFor="upload-visibility"
                   className="text-sm font-medium text-foreground"
                 >
                   Visibility
                 </label>
-                <select
+                <Select
                   id="upload-visibility"
                   value={visibility}
                   onChange={(event) =>
                     setVisibility(event.target.value as ResourceVisibilityDb)
                   }
-                  className="min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   <option value="public">Public (All students)</option>
                   <option value="community">Community members only</option>
                   <option value="private">Private (Only me)</option>
-                </select>
+                </Select>
               </div>
 
               <InputField
@@ -673,19 +768,19 @@ export function DashboardUploadPage() {
                 <p className="text-xs font-semibold text-foreground">
                   Share in Communities (optional — contribute across any semester)
                 </p>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {catalog.communities.map((com) => {
                     const checked = selectedCommunityIds.includes(com.id)
                     return (
                       <label
                         key={com.id}
-                        className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-2.5 py-2 text-xs hover:bg-accent/50"
+                        className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 py-2 text-xs [@media(hover:hover)]:hover:bg-accent/50 active:bg-accent/50"
                       >
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleCommunitySelection(com.id)}
-                          className="accent-brand-accent"
+                          className="size-4 shrink-0 accent-brand-accent"
                         />
                         <span className="truncate text-foreground">
                           {com.name}
@@ -704,51 +799,183 @@ export function DashboardUploadPage() {
               >
                 Summary (optional)
               </label>
-              <textarea
+              <Textarea
                 id="upload-description"
                 rows={3}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder="Briefly describe what topics, derivations, or solved examples are included..."
-                className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground hover:border-foreground/45 focus-visible:border-ring"
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <label
                 htmlFor="upload-file"
                 className="text-sm font-medium text-foreground"
               >
-                Select study material file (PDF, DOCX, PPTX, PNG, JPG)
+                Study material file (PDF, DOCX, PPTX, PNG, JPG)
               </label>
-              <input
-                id="upload-file"
-                type="file"
-                accept=".pdf,.docx,.pptx,.png,.jpg,.jpeg"
-                onChange={handleFileChange}
-                className="rounded-xl border border-dashed border-input bg-background px-3.5 py-3 text-xs text-muted-foreground file:me-3 file:rounded-lg file:border file:border-border file:bg-card file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-foreground"
-                required
-              />
+
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  setIsDraggingFile(true)
+                }}
+                onDragLeave={() => setIsDraggingFile(false)}
+                onDrop={(e) => void handleFileDrop(e)}
+                className={cn(
+                  'rounded-xl border-2 border-dashed bg-background p-4 transition-colors sm:p-5',
+                  isDraggingFile
+                    ? 'border-brand-accent bg-brand-accent-subtle/40'
+                    : 'border-input',
+                )}
+              >
+                <input
+                  ref={fileInputRef}
+                  id="upload-file"
+                  type="file"
+                  accept={MOBILE_FRIENDLY_ACCEPT}
+                  onChange={handleFileChange}
+                  className="visually-hidden"
+                  required={!selectedFile}
+                />
+
+                <div className="flex flex-col items-center gap-3 text-center">
+                  <span className="flex size-11 items-center justify-center rounded-xl border border-border bg-card text-brand-accent-text">
+                    <UploadCloud className="size-5" aria-hidden="true" />
+                  </span>
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium text-foreground">
+                      Choose a document or photo from your device
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Supports PDF, Word (.docx), PowerPoint (.pptx), PNG &amp; JPG up to{' '}
+                      {env.maxUploadSizeMb} MB
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full sm:w-auto"
+                  >
+                    <UploadCloud className="size-4" aria-hidden="true" />
+                    <span>{selectedFile ? 'Choose Different File' : 'Browse Files or Photos'}</span>
+                  </Button>
+                </div>
+              </div>
+
               {selectedFile ? (
-                <p className="text-xs text-brand-accent-text">
-                  Ready to upload: {selectedFile.name} (
-                  {formatFileSize(selectedFile.size)})
-                </p>
+                <div className="space-y-3 rounded-xl border border-brand-accent-border bg-brand-accent-subtle/35 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-brand-accent-text">
+                        {verifiedMimeType.startsWith('image/') ? (
+                          <ImageIcon className="size-4" aria-hidden="true" />
+                        ) : (
+                          <FileText className="size-4" aria-hidden="true" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-foreground">
+                          {selectedFile.name}
+                        </p>
+                        <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <span className="font-mono font-semibold text-brand-accent-text">
+                            {getFileExtensionLabel(verifiedMimeType, selectedFile.name)}
+                          </span>
+                          <span>· {formatFileSize(selectedFile.size)}</span>
+                          <span className="inline-flex items-center gap-1 text-brand-accent-text">
+                            <CheckCircle2 className="size-3" aria-hidden="true" />
+                            Verified
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {verifiedMimeType === 'application/pdf' && localPreviewUrl ? (
+                        <Button asChild type="button" variant="outline" size="sm">
+                          <a
+                            href={localPreviewUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <ExternalLink className="size-3.5" aria-hidden="true" />
+                            <span>Preview PDF</span>
+                          </a>
+                        </Button>
+                      ) : null}
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={clearSelectedFile}
+                        aria-label="Remove selected file"
+                      >
+                        <X className="size-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {verifiedMimeType.startsWith('image/') && localPreviewUrl ? (
+                    <img
+                      src={localPreviewUrl}
+                      alt={`Preview of ${selectedFile.name}`}
+                      decoding="async"
+                      className="max-h-56 w-full rounded-lg border border-border bg-background object-contain"
+                    />
+                  ) : null}
+                </div>
               ) : null}
+
               {fileError ? (
-                <p role="alert" className="text-xs text-destructive">
+                <p role="alert" className="text-xs font-medium text-destructive">
                   {fileError}
                 </p>
               ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
-              <Button asChild variant="outline">
+            {uploading ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="space-y-2 rounded-xl border border-brand-accent-border bg-brand-accent-subtle/35 p-3.5"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-foreground">
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 className="size-3.5 animate-spin text-brand-accent-text" aria-hidden="true" />
+                    <span>{uploadProgress.label || 'Uploading study material...'}</span>
+                  </span>
+                  <span className="font-mono text-brand-accent-text">
+                    {uploadProgress.percent}%
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Upload progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={uploadProgress.percent}
+                  className="h-2 w-full overflow-hidden rounded-full bg-background"
+                >
+                  <div
+                    className="h-full rounded-full bg-brand-accent transition-[width] duration-300"
+                    style={{ width: `${uploadProgress.percent}%` }}
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+              <Button asChild variant="outline" className="w-full sm:w-auto">
                 <Link to="/dashboard">Cancel</Link>
               </Button>
               <Button
                 type="submit"
                 variant="accent"
+                className="w-full sm:w-auto"
                 disabled={
                   uploading || !selectedFile || !activeCurriculumSubjectId
                 }
@@ -756,7 +983,7 @@ export function DashboardUploadPage() {
                 {uploading ? (
                   <>
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    <span>Uploading to Supabase...</span>
+                    <span>Uploading ({uploadProgress.percent}%)...</span>
                   </>
                 ) : (
                   <span>Upload Study Material</span>

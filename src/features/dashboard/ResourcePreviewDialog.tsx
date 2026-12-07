@@ -1,10 +1,12 @@
 import {
   Bookmark,
   Calendar,
+  Check,
   Download,
   FileText,
   Flag,
   Lock,
+  Share2,
   ThumbsUp,
   User,
   Users,
@@ -14,6 +16,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Badge, Button, Input } from '@/components/ui'
 import { useDashboard } from '@/features/dashboard/dashboard-store'
 import { isTrustedSupabaseStorageUrl } from '@/lib/security'
+import { shareStudyResource } from '@/lib/share'
 import { cn } from '@/lib/utils'
 
 /**
@@ -37,6 +40,7 @@ export function ResourcePreviewDialog() {
   const [showReportForm, setShowReportForm] = useState(false)
   const [reportReason, setReportReason] = useState('')
   const [reporting, setReporting] = useState(false)
+  const [shareCopied, setShareCopied] = useState(false)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -55,7 +59,25 @@ export function ResourcePreviewDialog() {
   const handleClose = () => {
     setShowReportForm(false)
     setReportReason('')
+    setShareCopied(false)
     closePreview()
+  }
+
+  const handleShare = async () => {
+    if (!previewMaterial) return
+    const params = new URLSearchParams()
+    if (previewMaterial.subjectId) params.set('subject', previewMaterial.subjectId)
+    if (previewMaterial.categorySlug) params.set('category', previewMaterial.categorySlug)
+    const outcome = await shareStudyResource({
+      title: previewMaterial.title,
+      subjectCode: previewMaterial.subjectCode,
+      subjectName: previewMaterial.subjectName,
+      url: `${window.location.origin}/explore?${params.toString()}`,
+    })
+    if (outcome === 'copied') {
+      setShareCopied(true)
+      window.setTimeout(() => setShareCopied(false), 1800)
+    }
   }
 
   const handleSubmitReport = async () => {
@@ -83,11 +105,11 @@ export function ResourcePreviewDialog() {
           handleClose()
         }
       }}
-      className="stusync-dialog m-auto w-[min(94dvw,48rem)] max-h-[90dvh] overflow-auto rounded-xl border border-border bg-card p-0 text-card-foreground shadow-2xl"
+      className="stusync-dialog m-auto w-[calc(100dvw-1rem)] max-h-[92dvh] overflow-auto rounded-xl border border-border bg-card p-0 text-card-foreground shadow-2xl sm:w-[min(94dvw,48rem)] sm:max-h-[90dvh]"
     >
       {previewMaterial ? (
         <div className="flex flex-col">
-          <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-5">
+          <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="accent" className="font-mono">
@@ -150,22 +172,23 @@ export function ResourcePreviewDialog() {
             </Button>
           </div>
 
-          <div className="space-y-5 p-6">
+          <div className="space-y-4 p-4 sm:space-y-5 sm:p-6">
             {previewMaterial.mimeType === 'application/pdf' &&
             isTrustedSupabaseStorageUrl(previewMaterial.publicUrl) ? (
               <iframe
                 src={previewMaterial.publicUrl}
                 title={previewMaterial.title}
                 referrerPolicy="no-referrer"
-                className="h-[52dvh] w-full rounded-xl border border-border bg-background"
+                className="h-[46dvh] w-full rounded-xl border border-border bg-background sm:h-[52dvh]"
               />
             ) : previewMaterial.mimeType.startsWith('image/') &&
               isTrustedSupabaseStorageUrl(previewMaterial.publicUrl) ? (
               <img
                 src={previewMaterial.publicUrl}
                 alt={previewMaterial.title}
+                decoding="async"
                 referrerPolicy="no-referrer"
-                className="max-h-[52dvh] w-full rounded-xl border border-border bg-background object-contain"
+                className="max-h-[46dvh] w-full rounded-xl border border-border bg-background object-contain sm:max-h-[52dvh]"
               />
             ) : (
               <div className="rounded-xl border border-border bg-background p-5 text-xs text-muted-foreground">
@@ -246,7 +269,7 @@ export function ResourcePreviewDialog() {
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/60 px-6 py-4">
+          <div className="flex flex-col gap-3 border-t border-border bg-background/60 px-4 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6 sm:py-4">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
@@ -278,7 +301,24 @@ export function ResourcePreviewDialog() {
                   className={cn('size-4', isBookmarked && 'fill-current')}
                   aria-hidden="true"
                 />
-                <span>{isBookmarked ? 'Bookmarked' : 'Bookmark'}</span>
+                <span>{isBookmarked ? 'Saved' : 'Save'}</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void handleShare()}
+                className={cn(
+                  shareCopied &&
+                    'border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text',
+                )}
+              >
+                {shareCopied ? (
+                  <Check className="size-4" aria-hidden="true" />
+                ) : (
+                  <Share2 className="size-4" aria-hidden="true" />
+                )}
+                <span>{shareCopied ? 'Link Copied' : 'Share'}</span>
               </Button>
 
               <Button
@@ -292,11 +332,12 @@ export function ResourcePreviewDialog() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Button variant="ghost" onClick={handleClose}>
+              <Button variant="ghost" onClick={handleClose} className="flex-1 sm:flex-initial">
                 Close
               </Button>
               <Button
                 variant="accent"
+                className="flex-1 sm:flex-initial"
                 onClick={() => void downloadMaterial(previewMaterial)}
               >
                 <Download className="size-4" aria-hidden="true" />

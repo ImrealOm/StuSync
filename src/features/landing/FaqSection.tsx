@@ -37,8 +37,8 @@ const FAQ_ITEMS: readonly AccordionItemData[] = [
 
 export function FaqSection() {
   return (
-    <section id="faq" aria-labelledby="faq-heading" className="py-16 sm:py-20">
-      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+    <section id="faq" aria-labelledby="faq-heading" className="defer-section py-12 sm:py-16 lg:py-20">
+      <div className="mx-auto grid w-full max-w-6xl gap-8 px-3.5 sm:gap-10 sm:px-6 lg:grid-cols-12 lg:px-8">
         <div className="space-y-4 lg:col-span-5">
           <Badge variant="outline">Frequently Asked Questions</Badge>
           <h2
