@@ -7,5 +7,9 @@ export {
   type MobileBottomNavProps,
   type MobileNavItem,
 } from '@/components/layout/MobileBottomNav'
+export {
+  MobileNavDrawer,
+  type MobileNavDrawerProps,
+} from '@/components/layout/MobileNavDrawer'
 export { PageContainer, type PageContainerProps } from '@/components/layout/PageContainer'
 export { ThemeToggle, type ThemeToggleProps } from '@/components/layout/ThemeToggle'

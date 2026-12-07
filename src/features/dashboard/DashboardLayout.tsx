@@ -13,11 +13,12 @@ import {
   User,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   BrandLogo,
   MobileBottomNav,
+  MobileNavDrawer,
   ThemeToggle,
   type MobileNavItem,
 } from '@/components/layout'
@@ -70,13 +71,16 @@ function DashboardShellInner() {
   const navigate = useNavigate()
   const location = useLocation()
 
-  const drawerRef = useRef<HTMLDivElement>(null)
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const notificationsRef = useRef<HTMLDivElement>(null)
   const profilePopoverRef = useRef<HTMLDivElement>(null)
 
+  const closeDrawer = useCallback(() => {
+    setIsDrawerOpen(false)
+  }, [])
+
   useEffect(() => {
     window.scrollTo({ top: 0 })
-    hidePopoverSafe(drawerRef.current)
     hidePopoverSafe(notificationsRef.current)
     hidePopoverSafe(profilePopoverRef.current)
   }, [location.pathname])
@@ -233,93 +237,22 @@ function DashboardShellInner() {
             <div className="flex min-w-0 items-center gap-2 lg:hidden">
               <button
                 type="button"
-                popoverTarget="tablet-sidebar-popover"
-                popoverTargetAction="toggle"
-                aria-controls="tablet-sidebar-popover"
-                aria-label="Open workspace sections menu"
+                onClick={() => setIsDrawerOpen((prev) => !prev)}
+                aria-controls="workspace-mobile-drawer"
+                aria-expanded={isDrawerOpen}
+                aria-label={
+                  isDrawerOpen
+                    ? 'Close workspace sections menu'
+                    : 'Open workspace sections menu'
+                }
                 className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground touch-manipulation transition-colors [@media(hover:hover)]:hover:bg-accent active:bg-accent cursor-pointer sm:size-10"
               >
-                <Menu className="size-4" aria-hidden="true" />
+                {isDrawerOpen ? (
+                  <X className="size-4" aria-hidden="true" />
+                ) : (
+                  <Menu className="size-4" aria-hidden="true" />
+                )}
               </button>
-
-              <div
-                id="tablet-sidebar-popover"
-                ref={drawerRef}
-                popover="auto"
-                className="workspace-drawer flex flex-col overflow-y-auto border-e border-border bg-card p-4 text-card-foreground shadow-2xl"
-              >
-                <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
-                  <BrandLogo />
-                  <button
-                    type="button"
-                    popoverTarget="tablet-sidebar-popover"
-                    popoverTargetAction="hide"
-                    aria-label="Close workspace sections menu"
-                    className="inline-flex size-11 items-center justify-center rounded-xl border border-border bg-background text-foreground touch-manipulation transition-colors [@media(hover:hover)]:hover:bg-accent active:bg-accent cursor-pointer sm:size-9"
-                  >
-                    <X className="size-4" aria-hidden="true" />
-                  </button>
-                </div>
-
-                <div className="mb-4 rounded-xl border border-border bg-background px-3 py-2.5">
-                  <p className="truncate text-xs font-semibold text-foreground">
-                    {collegeTitle}
-                  </p>
-                  <p className="truncate text-[11px] text-muted-foreground">
-                    {academicSubtitle}
-                  </p>
-                </div>
-
-                <nav aria-label="Workspace menu" className="flex-1">
-                  <ul className="space-y-1">
-                    {DESKTOP_SIDEBAR_ITEMS.map((item) => {
-                      const Icon = item.icon
-                      return (
-                        <li key={item.to}>
-                          <NavLink
-                            to={item.to}
-                            end={item.to === '/dashboard'}
-                            onClick={() => hidePopoverSafe(drawerRef.current)}
-                            className={({ isActive }) =>
-                              cn(
-                                'flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium touch-manipulation transition-colors',
-                                isActive
-                                  ? 'border border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text font-semibold'
-                                  : 'border border-transparent text-muted-foreground [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:text-foreground active:bg-accent',
-                              )
-                            }
-                          >
-                            <Icon className="size-4 shrink-0" aria-hidden="true" />
-                            <span>{item.label}</span>
-                          </NavLink>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </nav>
-
-                <div className="mt-4 space-y-2 border-t border-border pt-3">
-                  <Link
-                    to="/"
-                    onClick={() => hidePopoverSafe(drawerRef.current)}
-                    className="flex min-h-11 items-center justify-between rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground transition-colors [@media(hover:hover)]:hover:text-foreground active:bg-accent"
-                  >
-                    <span>Public Landing Page</span>
-                    <ExternalLink className="size-3.5" aria-hidden="true" />
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      hidePopoverSafe(drawerRef.current)
-                      void handleSignOut()
-                    }}
-                    className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-border bg-background px-3 py-2 text-start text-xs font-medium text-muted-foreground touch-manipulation transition-colors [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:text-foreground active:bg-accent cursor-pointer"
-                  >
-                    <LogOut className="size-4 shrink-0" aria-hidden="true" />
-                    <span>Sign Out</span>
-                  </button>
-                </div>
-              </div>
 
               <BrandLogo compactOnTiny className="flex" />
             </div>
@@ -602,6 +535,76 @@ function DashboardShellInner() {
 
       {/* Mobile Bottom Navigation Bar (Home, Explore, Upload, Saved, Profile) */}
       <MobileBottomNav items={mobileBottomItems} ariaLabel="Workspace mobile" />
+
+      {/* Top-Layer Slide-In Workspace Drawer (< 1024px) */}
+      <MobileNavDrawer
+        id="workspace-mobile-drawer"
+        open={isDrawerOpen}
+        onClose={closeDrawer}
+        ariaLabel="Workspace sections menu"
+        side="left"
+        header={<BrandLogo />}
+        footer={
+          <>
+            <Link
+              to="/"
+              onClick={closeDrawer}
+              className="flex min-h-11 items-center justify-between rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground transition-colors [@media(hover:hover)]:hover:text-foreground active:bg-accent"
+            >
+              <span>Public Landing Page</span>
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                closeDrawer()
+                void handleSignOut()
+              }}
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-border bg-background px-3 py-2 text-start text-xs font-medium text-muted-foreground touch-manipulation transition-colors [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:text-foreground active:bg-accent cursor-pointer"
+            >
+              <LogOut className="size-4 shrink-0" aria-hidden="true" />
+              <span>Sign Out</span>
+            </button>
+          </>
+        }
+      >
+        <div className="mb-4 rounded-xl border border-border bg-background px-3 py-2.5">
+          <p className="truncate text-xs font-semibold text-foreground">
+            {collegeTitle}
+          </p>
+          <p className="truncate text-[11px] text-muted-foreground">
+            {academicSubtitle}
+          </p>
+        </div>
+
+        <nav aria-label="Workspace menu">
+          <ul className="space-y-1">
+            {DESKTOP_SIDEBAR_ITEMS.map((item) => {
+              const Icon = item.icon
+              return (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    end={item.to === '/dashboard'}
+                    onClick={closeDrawer}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium touch-manipulation transition-colors',
+                        isActive
+                          ? 'border border-brand-accent-border bg-brand-accent-subtle text-brand-accent-text font-semibold'
+                          : 'border border-transparent text-muted-foreground [@media(hover:hover)]:hover:bg-accent [@media(hover:hover)]:hover:text-foreground active:bg-accent',
+                      )
+                    }
+                  >
+                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </NavLink>
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
+      </MobileNavDrawer>
 
       {/* Shared Modal Preview Dialog */}
       <ResourcePreviewDialog />
